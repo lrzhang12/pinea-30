@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Local scratch from the board service
+*.log
+*.jpg
+*.webm
+_*.js
+
+# WorkBuddy project data (local notes, not part of the deliverable)
+.workbuddy/
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Secrets — keys never belong in a repo. The workbench keeps them in localStorage.
+.env
+.env.*
+*.key
+*.pem
+keys.json

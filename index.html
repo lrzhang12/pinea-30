@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PINEA 30 — one photo in, a listing out in 30 seconds</title>
+<meta name="description" content="PINEA 30 turns a single product photo into a multilingual listing, an honest photo critique, a captioned vertical reel and a media plan — in 30 seconds, on a MaixCAM2.">
+<style>
+  :root{
+    --paper:#F7F7F2;
+    --ink:#11170F;
+    --ink-2:#3D4A41;
+    --muted:#6E7A70;
+    --faint:#98A29A;
+    --rule:#DCDCD1;
+    --rule-soft:#E8E8DE;
+    --pine:#17402F;
+    --pine-lit:#2C6B4C;
+    --amber:#D99B0B;
+    --serif:ui-serif,"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Songti SC",serif;
+    --sans:ui-sans-serif,-apple-system,"Segoe UI",Inter,"Helvetica Neue",Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth;scroll-padding-top:64px}
+  body{
+    background:var(--paper);color:var(--ink);
+    font-family:var(--sans);font-size:15px;line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  a{color:var(--pine);text-decoration:none}
+  a:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  :focus-visible{outline:2px solid var(--pine-lit);outline-offset:3px}
+  code,kbd,pre{font-family:var(--mono);font-size:12.5px}
+
+  .wrap{max-width:1300px;margin:0 auto;border-left:1px solid var(--rule-soft);border-right:1px solid var(--rule-soft)}
+
+  /* ---------- top bar ---------- */
+  .top{
+    position:sticky;top:0;z-index:30;
+    display:flex;align-items:center;gap:18px;
+    padding:0 22px;height:52px;
+    background:rgba(247,247,242,.94);
+    border-bottom:1px solid var(--rule);
+    backdrop-filter:blur(6px);
+  }
+  .mark{font-family:var(--serif);font-size:17px;letter-spacing:.2px;white-space:nowrap}
+  .mark b{font-weight:600}
+  .mark span{color:var(--faint);font-size:12px;margin-left:8px;font-family:var(--sans)}
+  .top nav{margin-left:auto;display:flex;gap:20px;font-size:13px;align-items:center}
+  .top nav a{color:var(--ink-2)}
+  .top nav a:hover{color:var(--pine);text-decoration:none}
+  .top .cta{
+    border:1px solid var(--pine);color:var(--pine);padding:5px 12px;border-radius:2px;
+    font-weight:500;
+  }
+  .top .cta:hover{background:var(--pine);color:var(--paper);text-decoration:none}
+
+  /* ---------- layout ---------- */
+  .grid{
+    display:grid;grid-template-columns:196px minmax(0,1fr) 272px;
+  }
+  .rail{
+    border-right:1px solid var(--rule-soft);
+    padding:26px 18px;
+  }
+  .rail-inner{position:sticky;top:76px}
+  .panel{
+    border-left:1px solid var(--rule-soft);
+    padding:26px 20px;
+  }
+  .panel-inner{position:sticky;top:76px;display:flex;flex-direction:column;gap:10px}
+  main{padding:0 0 40px;min-width:0}
+
+  .meta-list{list-style:none;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:12px}
+  .meta-list dt{font-size:10.5px;color:var(--faint);margin-bottom:2px}
+  .meta-list dd{color:var(--ink-2);font-variant-numeric:tabular-nums;line-height:1.4}
+  .live{display:inline-flex;align-items:center;gap:5px;color:var(--pine);font-weight:500}
+  .live::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 3px rgba(217,155,11,.16)}
+
+  /* ---------- hero ---------- */
+  .hero{padding:40px 44px 30px;border-bottom:1px solid var(--rule)}
+  .crumb{font-size:11.5px;color:var(--faint);margin-bottom:16px;display:flex;gap:6px;align-items:center}
+  .crumb i{font-style:normal;color:#C3C9BE}
+  h1{
+    font-family:var(--serif);font-weight:600;
+    font-size:clamp(28px,4.1vw,50px);line-height:1.1;letter-spacing:-.4px;
+    max-width:19ch;
+  }
+  .lede{margin-top:18px;font-size:16.5px;line-height:1.62;color:var(--ink-2);max-width:62ch}
+  .lede b{font-weight:600;color:var(--ink)}
+
+  .stats{
+    display:grid;grid-template-columns:repeat(4,1fr);
+    margin-top:30px;border-top:1px solid var(--rule);
+  }
+  .stat{padding:14px 16px 4px 0;border-right:1px solid var(--rule-soft)}
+  .stat:last-child{border-right:none}
+  .stat .n{
+    font-family:var(--serif);font-size:34px;line-height:1;font-variant-numeric:tabular-nums;
+    display:flex;align-items:baseline;gap:3px;
+  }
+  .stat .n small{font-family:var(--sans);font-size:13px;color:var(--muted);font-weight:400}
+  .stat .k{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.35}
+
+  /* the one orchestrated motion: a 30s sweep under the stats */
+  .sweep{height:2px;background:var(--rule-soft);position:relative;overflow:hidden}
+  .sweep::after{
+    content:"";position:absolute;inset:0;transform-origin:left;
+    background:linear-gradient(90deg,var(--amber),var(--pine));
+    animation:sweep 2.4s cubic-bezier(.22,1,.36,1) .25s both;
+  }
+  @keyframes sweep{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+  /* ---------- sections ---------- */
+  section{padding:34px 44px;border-bottom:1px solid var(--rule)}
+  section:last-of-type{border-bottom:none}
+  .sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:8px}
+  h2{font-family:var(--serif);font-size:23px;font-weight:600;letter-spacing:-.1px}
+  .sec-head span{font-size:11.5px;color:var(--faint);margin-left:auto;font-variant-numeric:tabular-nums}
+  .sub{font-size:14px;color:var(--muted);max-width:66ch;margin-bottom:20px}
+
+  /* bullets, written like marketplace bullet points */
+  .bullets{list-style:none;display:grid;gap:0;margin-top:6px}
+  .bullets li{
+    display:grid;grid-template-columns:16px minmax(0,1fr) 132px;gap:12px;
+    padding:13px 0;border-top:1px solid var(--rule-soft);align-items:start;
+  }
+  .bullets li:last-child{border-bottom:1px solid var(--rule-soft)}
+  .bullets li::before{content:"—";color:var(--faint);line-height:1.5}
+  .bullets p{font-size:14.5px;color:var(--ink-2);max-width:68ch}
+  .bullets p strong{color:var(--ink);font-weight:600}
+  .bullets .m{
+    font-size:11.5px;color:var(--pine);text-align:right;font-variant-numeric:tabular-nums;
+    padding-top:2px;
+  }
+  .bullets .m i{display:block;font-style:normal;color:var(--faint);font-size:10.5px}
+
+  /* ---------- sample output ---------- */
+  .tabs{display:flex;gap:0;border-bottom:1px solid var(--rule);margin-top:4px}
+  .tab{
+    padding:7px 14px;font-size:12.5px;color:var(--muted);border-bottom:2px solid transparent;
+    position:relative;top:1px;
+  }
+  .tab[aria-selected="true"]{color:var(--pine);border-bottom-color:var(--pine);font-weight:600}
+  .tab:hover{color:var(--ink)}
+  .tab u{text-decoration:none;font-size:10px;color:var(--faint);margin-left:5px}
+
+  .out{
+    display:grid;grid-template-columns:1fr 240px;gap:32px;
+    padding:20px 0 4px;
+  }
+  .out .title{font-family:var(--serif);font-size:21px;line-height:1.4;letter-spacing:-.1px;min-height:2.9em}
+  .out .ch{font-size:11px;color:var(--faint);margin-top:6px;font-variant-numeric:tabular-nums}
+  .out ul{list-style:none;margin-top:14px;display:grid;gap:6px}
+  .out ul li{display:grid;grid-template-columns:13px 1fr;gap:8px;font-size:13.5px;color:var(--ink-2)}
+  .out ul li::before{content:"·";color:var(--amber);font-weight:700}
+  .kw{display:flex;flex-wrap:wrap;gap:4px;margin-top:16px}
+  .kw span{font-size:11px;padding:2px 7px;border:1px solid var(--rule);border-radius:2px;color:var(--ink-2);background:#F2F2EA}
+  .shot-note{
+    border-left:2px solid var(--amber);padding:2px 0 2px 12px;font-size:12px;color:var(--muted);
+    max-width:24ch;
+  }
+  .shot-note b{display:block;color:var(--ink);font-size:12.5px;margin-bottom:4px;font-weight:600}
+
+  /* ---------- video ---------- */
+  .film{
+    display:grid;grid-template-columns:minmax(0,1fr) 186px;gap:0;border:1px solid var(--rule);
+    background:#0D1410;border-radius:2px;overflow:hidden;
+  }
+  .film .stage{position:relative;aspect-ratio:16/10;display:grid;place-items:center;padding:18px;min-width:0}
+  .film video{width:100%;height:100%;object-fit:contain;display:none;background:#000}
+  .film .placeholder{width:100%;height:100%;display:grid;place-items:center}
+  .film .placeholder svg{width:100%;height:auto;display:block}
+  .reel{
+    border-left:1px solid #223028;padding:13px;display:flex;flex-direction:column;gap:9px;
+    color:#B9C6BC;font-size:10.5px;background:#0A100D;align-self:start;min-width:0;
+  }
+  .reel .frame{
+    height:152px;width:auto;aspect-ratio:9/16;border:1px solid #2A3A31;border-radius:2px;
+    overflow:hidden;position:relative;background:#111A15;align-self:center;
+  }
+  .reel .frame svg{width:100%;height:100%;display:block}
+  .reel dl{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;color:#7E8F84}
+  .reel dl b{color:#D7E1D9;font-weight:500}
+  .film figcaption{padding:9px 14px;font-size:11.5px;color:var(--muted);border-top:1px solid var(--rule);background:var(--paper);grid-column:1/-1}
+  .film figcaption code{background:#EDEDE3;padding:1px 5px;border-radius:2px;color:var(--ink-2);font-size:11.5px}
+  .film-note{font-size:11.5px;color:var(--faint);margin-top:9px;display:flex;gap:6px;align-items:flex-start}
+  .film-note code{background:#EDEDE3;padding:1px 5px;border-radius:2px;color:var(--ink-2)}
+
+  /* ---------- steps ---------- */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--rule);margin-top:6px}
+  .steps div{padding:16px 16px 0 0;border-right:1px solid var(--rule-soft);display:flex;flex-direction:column}
+  .steps div:last-child{border-right:none}
+  .steps .num{
+    font-family:var(--serif);font-size:12px;color:var(--amber);letter-spacing:.5px;
+    display:block;margin-bottom:6px;font-variant-numeric:tabular-nums;
+  }
+  .steps h3{font-size:14px;font-weight:600;margin-bottom:4px}
+  .steps p{font-size:12.5px;color:var(--muted);line-height:1.55}
+  .steps .t{font-size:10.5px;color:var(--faint);margin-top:auto;padding-top:7px;padding-bottom:12px;font-variant-numeric:tabular-nums}
+
+  /* ---------- architecture ---------- */
+  .arch{border:1px solid var(--rule);background:#FBFBF6;border-radius:2px;padding:16px;margin-top:4px}
+  .arch svg{width:100%;height:auto;display:block}
+  .arch-legend{display:flex;gap:22px;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:var(--muted)}
+  .arch-legend b{color:var(--ink-2);font-weight:600}
+
+  /* ---------- specs ---------- */
+  table{width:100%;border-collapse:collapse;margin-top:4px;font-size:13.5px}
+  th,td{text-align:left;padding:9px 0;border-top:1px solid var(--rule-soft);vertical-align:top}
+  tr:last-child td{border-bottom:1px solid var(--rule-soft)}
+  th{width:140px;font-weight:400;color:var(--muted);font-size:12.5px;padding-right:16px}
+  td code{background:#EDEDE3;padding:1px 5px;border-radius:2px}
+
+  /* ---------- code ---------- */
+  .code-block{border:1px solid var(--rule);border-radius:2px;overflow:hidden;margin-top:14px;background:#0E1512}
+  .code-block header{
+    display:flex;align-items:center;gap:10px;padding:7px 12px;
+    border-bottom:1px solid #223028;color:#8FA096;font-size:11px;
+  }
+  .code-block header b{color:#CBD8CF;font-weight:500;font-family:var(--mono);font-size:11.5px}
+  .code-block button{
+    margin-left:auto;font-size:10.5px;color:#9DB0A3;border:1px solid #2B3C33;
+    padding:2px 7px;border-radius:2px;
+  }
+  .code-block button:hover{color:#DCE7DF;border-color:#4A6156}
+  pre{padding:12px 14px 14px;overflow-x:auto;color:#D6E2D9;line-height:1.65;font-size:12px}
+  pre .c{color:#6E8377}
+  pre .s{color:#C8B06A}
+  pre .k{color:#A9C7B2}
+
+  /* ---------- quickstart ---------- */
+  .qs{counter-reset:q;list-style:none;display:grid;gap:12px;margin-top:6px;max-width:78ch}
+  .qs li{display:grid;grid-template-columns:22px 1fr;gap:10px;font-size:13.5px;color:var(--ink-2)}
+  .qs li::before{
+    counter-increment:q;content:counter(q);font-family:var(--serif);font-size:12px;
+    color:var(--paper);background:var(--pine);width:18px;height:18px;border-radius:50%;
+    display:grid;place-items:center;margin-top:2px;font-variant-numeric:tabular-nums;
+  }
+  .qs code{background:#EDEDE3;padding:1px 5px;border-radius:2px;font-size:11.5px;color:var(--ink)}
+
+  /* ---------- action panel ---------- */
+  .act{
+    display:flex;flex-direction:column;gap:4px;border:1px solid var(--pine);
+    padding:14px;border-radius:2px;
+  }
+  .act .btn{
+    background:var(--pine);color:var(--paper);text-align:center;padding:9px;
+    border-radius:2px;font-size:13px;font-weight:500;
+  }
+  .act .btn:hover{background:var(--pine-lit);text-decoration:none}
+  .act .alt{
+    border:1px solid var(--rule);text-align:center;padding:8px;border-radius:2px;
+    font-size:12.5px;color:var(--ink-2);
+  }
+  .act .alt:hover{border-color:var(--pine);color:var(--pine);text-decoration:none}
+  .act p{font-size:11px;color:var(--faint);line-height:1.45;margin-top:6px}
+
+  .panel h4{font-size:10.5px;color:var(--faint);font-weight:400;margin-top:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+  .chips span{font-size:10.5px;border:1px solid var(--rule);padding:1px 6px;border-radius:2px;color:var(--ink-2)}
+
+  footer{padding:24px 22px 40px;display:flex;gap:18px;flex-wrap:wrap;align-items:baseline;font-size:11.5px;color:var(--faint)}
+  footer a{color:var(--muted)}
+
+  /* ---------- responsive ---------- */
+  @media (max-width:1120px){
+    .grid{grid-template-columns:170px minmax(0,1fr)}
+    .panel{grid-column:1/-1;border-left:none;border-top:1px solid var(--rule);padding:18px 22px}
+    .panel-inner{position:static;flex-direction:row;flex-wrap:wrap;align-items:center}
+    .panel h4{margin-top:0}
+  }
+  @media (max-width:820px){
+    .grid{display:block}
+    .mark span{display:none}
+    .top{padding:0 16px;gap:10px}
+    .top .cta{padding:4px 10px;font-size:12px;white-space:nowrap}
+    .rail{border-right:none;border-bottom:1px solid var(--rule-soft);padding:14px 22px}
+    .rail-inner{position:static}
+    .meta-list{flex-direction:row;gap:18px;flex-wrap:wrap}
+    .hero,section{padding-left:22px;padding-right:22px}
+    .stats{grid-template-columns:1fr 1fr;row-gap:14px}
+    .stat{border-right:none;border-top:1px solid var(--rule-soft);padding:12px 0 0}
+    .stat:first-child,.stat:nth-child(2){border-top:none}
+    .bullets li{grid-template-columns:14px 1fr}
+    .bullets .m{display:none}
+    .out{grid-template-columns:1fr}
+    .film{grid-template-columns:1fr}
+    .reel{border-left:none;border-top:1px solid #223028;flex-direction:row;align-items:center}
+    .reel .frame{width:74px;height:auto;flex:none}
+    .reel dl{flex-direction:column;gap:3px}
+    .steps{grid-template-columns:1fr 1fr}
+    .steps div{border-right:none;border-top:1px solid var(--rule-soft);padding:14px 12px 0 0}
+    th{width:100px}
+    .top nav a:not(.cta){display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+    .sweep::after{animation:none;transform:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="mark"><b>PINEA 30</b><span>松果CAM · OpenBMB × Sipeed hackathon</span></div>
+  <nav>
+    <a href="#sample">Sample output</a>
+    <a href="#video">Demo film</a>
+    <a href="#code">Code</a>
+    <a class="cta" href="workbench.html" target="_blank" rel="noopener">Open the workbench</a>
+  </nav>
+</div>
+
+<div class="wrap">
+<div class="grid">
+
+  <aside class="rail">
+    <div class="rail-inner">
+      <ul class="meta-list">
+        <li>
+          <dt>Category</dt>
+          <dd>AI hardware · agent on device</dd>
+        </li>
+        <li>
+          <dt>Device</dt>
+          <dd>Sipeed MaixCAM2<br>AX630C, 2.4-inch touch</dd>
+        </li>
+        <li>
+          <dt>Model stack</dt>
+          <dd>MiniCPM-V 4.7 for vision<br>OCR, VoxCPM2, o5 realtime</dd>
+        </li>
+        <li>
+          <dt>Build</dt>
+          <dd>MaixPy 4.12.6<br>Ubuntu 22.04</dd>
+        </li>
+        <li>
+          <dt>Status</dt>
+          <dd><span class="live">running on device</span></dd>
+        </li>
+        <li>
+          <dt>Updated</dt>
+          <dd>13 Dec 2026</dd>
+        </li>
+      </ul>
+    </div>
+  </aside>
+
+  <main>
+
+    <div class="hero">
+      <div class="crumb">Hardware <i>/</i> Seller tools <i>/</i> PINEA 30</div>
+      <h1>One photo in. A publish-ready listing out, in thirty seconds.</h1>
+      <p class="lede">
+        PINEA 30 turns a single shot of a product into the things you actually need before you can sell it abroad:
+        a title and five selling points in <b>five languages</b>, tagged keywords, an honest critique of the photo
+        you just took, a captioned vertical reel, and a media plan with the ROAS worked out.
+        The camera is a <b>MaixCAM2</b> running a small agent. The workbench is <b>one HTML file</b>.
+      </p>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="n">30<small>s</small></div>
+          <div class="k">shutter to ready-to-post</div>
+        </div>
+        <div class="stat">
+          <div class="n">5</div>
+          <div class="k">markets, one capture</div>
+        </div>
+        <div class="stat">
+          <div class="n">1</div>
+          <div class="k">photo, no studio setup</div>
+        </div>
+        <div class="stat">
+          <div class="n">0</div>
+          <div class="k">build steps in the front end</div>
+        </div>
+      </div>
+      <div class="sweep" aria-hidden="true"></div>
+    </div>
+
+    <!-- ============ what it does ============ -->
+    <section id="what">
+      <div class="sec-head">
+        <h2>What it actually does</h2>
+        <span>five bullets, the way a listing would say it</span>
+      </div>
+      <ul class="bullets">
+        <li>
+          <p><strong>Turns one capture into the whole top of the funnel.</strong> Title, five selling points,
+            12–14 keywords and a four-shot storyboard, generated together so they stay consistent with each other.</p>
+          <div class="m">~1.2 s<i>local engine</i></div>
+        </li>
+        <li>
+          <p><strong>Writes for the market, not just in the language.</strong> English, Spanish, German, French and
+            Japanese are generated side by side with per-market phrasing and per-market title length limits.</p>
+          <div class="m">5<i>locales</i></div>
+        </li>
+        <li>
+          <p><strong>Grades your photo and shows the numbers.</strong> Background purity, subject coverage, exposure
+            and sharpness are measured on the real frame — every piece of advice carries its own evidence.</p>
+          <div class="m">4<i>metrics</i></div>
+        </li>
+        <li>
+          <p><strong>Renders a vertical reel you can post today.</strong> A 15-second 9:16 cut with per-market captions,
+            drawn on canvas and exported through MediaRecorder. No separate editor.</p>
+          <div class="m">15 s<i>9:16</i></div>
+        </li>
+        <li>
+          <p><strong>Prices the media before you spend.</strong> Pick a platform and a daily budget; impressions, CPA
+            and ROAS are computed from the same numbers the buyer will see, with a seven-day pacing curve.</p>
+          <div class="m">4<i>platforms</i></div>
+        </li>
+      </ul>
+    </section>
+
+    <!-- ============ sample output ============ -->
+    <section id="sample">
+      <div class="sec-head">
+        <h2>Sample output</h2>
+        <span>one shot of one cup, five markets</span>
+      </div>
+      <p class="sub">
+        This is the real output shape for a single frame captured on the device: a bakery cream cup, photographed
+        on a table under mixed light. Switch markets to see what changes — title length, phrasing, and which
+        keywords carry the search.
+      </p>
+
+      <div class="tabs" role="tablist" id="tabs"></div>
+
+      <div class="out">
+        <div>
+          <div class="title" id="sTitle"></div>
+          <div class="ch" id="sChars"></div>
+          <ul id="sBullets"></ul>
+          <div class="kw" id="sKw"></div>
+        </div>
+        <div class="shot-note">
+          <b>Photo critique</b>
+          Background purity <span id="m1">71%</span> — the cloth reads through the edges, so a clean cut-out is
+          needed before the main image. Subject fills <span id="m2">58%</span>; exposure is inside the safe band;
+          sharpness is fine at <span id="m3">24‰</span>. The label is legible, which matters for food listings.
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ video ============ -->
+    <section id="video">
+      <div class="sec-head">
+        <h2>The demo film</h2>
+        <span>recorded on the device, cut both 16:10 and 9:16</span>
+      </div>
+      <p class="sub">
+        One take: point the board at a product, press the shutter from the laptop, watch the listing fill in,
+        then play the reel back. The strip on the right is the vertical cut that ships with it.
+      </p>
+
+      <figure class="film">
+        <div class="stage">
+          <video id="demoVideo" controls playsinline preload="metadata"></video>
+          <div class="placeholder" id="filmPlaceholder">
+            <svg viewBox="0 0 640 400" role="img" aria-label="Wireframe of the workbench during the thirty-second run">
+              <rect x="0" y="0" width="640" height="400" fill="#0D1410"/>
+              <g font-family="ui-monospace,Menlo,monospace" font-size="9" fill="#5C7267">
+                <rect x="18" y="16" width="604" height="368" fill="none" stroke="#223028"/>
+                <text x="32" y="36">PINEA 30 · CAPTURE → LISTING → REEL → MEDIA</text>
+                <line x1="18" y1="46" x2="622" y2="46" stroke="#223028"/>
+                <rect x="32" y="60" width="150" height="112" fill="#152019" stroke="#2C3E34"/>
+                <text x="40" y="76" fill="#7E9688">board 1280×960</text>
+                <circle cx="107" cy="112" r="26" fill="none" stroke="#D99B0B" stroke-opacity=".55"/>
+                <circle cx="107" cy="112" r="3" fill="#D99B0B"/>
+                <text x="40" y="160" fill="#5C7267">+0.7 EV · 1/60</text>
+                <rect x="196" y="60" width="248" height="112" fill="#152019" stroke="#2C3E34"/>
+                <text x="204" y="76" fill="#7E9688">listing</text>
+                <rect x="204" y="86" width="196" height="7" fill="#3B5548"/>
+                <rect x="204" y="100" width="164" height="5" fill="#2C3E34"/>
+                <rect x="204" y="112" width="180" height="5" fill="#2C3E34"/>
+                <rect x="204" y="124" width="140" height="5" fill="#2C3E34"/>
+                <text x="204" y="150" fill="#D99B0B">EN · ES · DE · FR · JA</text>
+                <rect x="458" y="60" width="148" height="112" fill="#152019" stroke="#2C3E34"/>
+                <text x="466" y="76" fill="#7E9688">reel 9:16</text>
+                <rect x="512" y="84" width="42" height="74" fill="#0A100D" stroke="#3B5548"/>
+                <rect x="512" y="152" width="42" height="3" fill="#D99B0B"/>
+                <rect x="32" y="188" width="574" height="1" fill="#223028"/>
+                <text x="32" y="206" fill="#7E9688">image QC</text>
+                <g stroke="#2C3E34">
+                  <rect x="32" y="216" width="130" height="34" fill="#152019"/>
+                  <rect x="172" y="216" width="130" height="34" fill="#152019"/>
+                  <rect x="312" y="216" width="130" height="34" fill="#152019"/>
+                  <rect x="452" y="216" width="154" height="34" fill="#152019"/>
+                </g>
+                <text x="40" y="238" fill="#9FB3A7">bg 71%</text>
+                <text x="180" y="238" fill="#9FB3A7">cover 58%</text>
+                <text x="320" y="238" fill="#9FB3A7">lum 63%</text>
+                <text x="460" y="238" fill="#9FB3A7">sharp 24‰</text>
+                <text x="32" y="278" fill="#7E9688">media</text>
+                <g>
+                  <rect x="32" y="288" width="98" height="46" fill="#152019" stroke="#2C3E34"/>
+                  <rect x="140" y="288" width="98" height="46" fill="#152019" stroke="#2C3E34"/>
+                  <rect x="248" y="288" width="98" height="46" fill="#152019" stroke="#2C3E34"/>
+                  <rect x="356" y="288" width="98" height="46" fill="#152019" stroke="#2C3E34"/>
+                </g>
+                <text x="40" y="302" fill="#9FB3A7">imp 12.6k</text>
+                <text x="40" y="320" fill="#6B8377">cpm 9.5</text>
+                <text x="148" y="302" fill="#9FB3A7">clk 265</text>
+                <text x="148" y="320" fill="#6B8377">ctr 2.1%</text>
+                <text x="256" y="302" fill="#9FB3A7">ord 10</text>
+                <text x="256" y="320" fill="#6B8377">cvr 3.8%</text>
+                <text x="364" y="302" fill="#D99B0B">roas 2.4×</text>
+                <text x="364" y="320" fill="#6B8377">$120/day</text>
+                <text x="32" y="360" fill="#5C7267">00:00 — 00:30 · device recording</text>
+                <rect x="470" y="352" width="136" height="10" fill="none" stroke="#2C3E34"/>
+                <rect x="470" y="352" width="82" height="10" fill="#17402F"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="reel">
+          <div class="frame">
+            <svg viewBox="0 0 90 160" role="img" aria-label="Vertical reel frame">
+              <rect width="90" height="160" fill="#0F1813"/>
+              <rect x="0" y="0" width="90" height="98" fill="#1C2A22"/>
+              <circle cx="45" cy="52" r="17" fill="#D99B0B" fill-opacity=".22"/>
+              <circle cx="45" cy="52" r="9" fill="#D99B0B" fill-opacity=".55"/>
+              <text x="7" y="112" font-family="ui-sans-serif,system-ui" font-size="7" fill="#E8EDE6">EINZELN</text>
+              <text x="7" y="122" font-family="ui-sans-serif,system-ui" font-size="7" fill="#E8EDE6">VERPACKT</text>
+              <rect x="7" y="130" width="52" height="2" fill="#5C7267"/>
+              <text x="7" y="146" font-family="ui-monospace,monospace" font-size="5" fill="#6E8377">PINEA · 30S</text>
+            </svg>
+          </div>
+          <dl><span>Length</span><b>15.0 s</b></dl>
+          <dl><span>Ratio</span><b>9:16</b></dl>
+          <dl><span>Shots</span><b>4</b></dl>
+          <dl><span>Export</span><b>WebM</b></dl>
+        </div>
+
+        <figcaption>
+          Drop the recorded take in as <code>demo.mp4</code> next to this page and the player replaces this frame automatically.
+        </figcaption>
+      </figure>
+
+      <p class="film-note">
+        The reel is generated, not edited: four shots (hook, product, detail, call to action) are laid out from the
+        listing text, then drawn frame by frame on a 720×1280 canvas.
+      </p>
+    </section>
+
+    <!-- ============ how it runs ============ -->
+    <section id="how">
+      <div class="sec-head">
+        <h2>How a run goes</h2>
+        <span>four steps, timed</span>
+      </div>
+      <div class="steps">
+        <div>
+          <span class="num">01</span>
+          <h3>Capture</h3>
+          <p>The board opens the camera on demand and returns one 1280×960 JPEG over HTTP.</p>
+          <div class="t">0.2 – 1.1 s</div>
+        </div>
+        <div>
+          <span class="num">02</span>
+          <h3>Grade the frame</h3>
+          <p>Background purity, coverage, exposure and sharpness are measured, then turned into advice.</p>
+          <div class="t">&lt; 60 ms</div>
+        </div>
+        <div>
+          <span class="num">03</span>
+          <h3>Write the listing</h3>
+          <p>Five markets at once — locally by template, or by sending the frame to MiniCPM-V.</p>
+          <div class="t">0.3 s / ~4 s</div>
+        </div>
+        <div>
+          <span class="num">04</span>
+          <h3>Reel + media</h3>
+          <p>The storyboard renders to video while the media plan computes from budget and rates.</p>
+          <div class="t">15 s + instant</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ architecture ============ -->
+    <section id="arch">
+      <div class="sec-head">
+        <h2>Wiring</h2>
+        <span>three boxes, one wire you can curl</span>
+      </div>
+
+      <div class="arch">
+        <svg viewBox="0 0 900 300" role="img" aria-label="Architecture: MaixCAM2 board with camera service, the browser workbench, and the MAP model API">
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 z" fill="#2C6B4C"/>
+            </marker>
+            <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 z" fill="#8A6B14"/>
+            </marker>
+          </defs>
+
+          <!-- board -->
+          <rect x="24" y="60" width="226" height="180" rx="3" fill="#FFFFFF" stroke="#17402F" stroke-width="1.2"/>
+          <text x="40" y="84" font-family="ui-sans-serif,system-ui" font-size="13" font-weight="600" fill="#11170F">MaixCAM2 — 松果CAM</text>
+          <text x="40" y="101" font-family="ui-monospace,monospace" font-size="10" fill="#6E7A70">Ubuntu 22.04 · MaixPy 4.12.6</text>
+          <line x1="40" y1="112" x2="234" y2="112" stroke="#E8E8DE"/>
+          <text x="40" y="133" font-family="ui-monospace,monospace" font-size="10.5" fill="#3D4A41">cam_server.py</text>
+          <text x="40" y="150" font-family="ui-monospace,monospace" font-size="10" fill="#98A29A">systemd · 0.0.0.0:8000</text>
+          <text x="40" y="178" font-family="ui-monospace,monospace" font-size="10" fill="#6E7A70">GET /health · /shot?q= · /close</text>
+          <text x="40" y="196" font-family="ui-monospace,monospace" font-size="10" fill="#6E7A70">camera owned by main thread</text>
+          <text x="40" y="214" font-family="ui-monospace,monospace" font-size="10" fill="#8A6B14">idle 20 s → close() · run/busy</text>
+
+          <!-- workbench -->
+          <rect x="336" y="46" width="228" height="208" rx="3" fill="#FBFBF6" stroke="#17402F" stroke-width="1.2"/>
+          <text x="352" y="70" font-family="ui-sans-serif,system-ui" font-size="13" font-weight="600" fill="#11170F">Workbench</text>
+          <text x="352" y="87" font-family="ui-monospace,monospace" font-size="10" fill="#6E7A70">one HTML file · no build</text>
+          <line x1="352" y1="98" x2="548" y2="98" stroke="#E8E8DE"/>
+          <text x="352" y="119" font-family="ui-monospace,monospace" font-size="10" fill="#3D4A41">capture · QC · copy</text>
+          <text x="352" y="136" font-family="ui-monospace,monospace" font-size="10" fill="#3D4A41">canvas reel · MediaRecorder</text>
+          <text x="352" y="153" font-family="ui-monospace,monospace" font-size="10" fill="#3D4A41">media plan · export .md</text>
+          <text x="352" y="184" font-family="ui-sans-serif,system-ui" font-size="10.5" fill="#6E7A70">30 s timer visible throughout</text>
+          <rect x="352" y="196" width="196" height="4" fill="#E8E8DE"/>
+          <rect x="352" y="196" width="128" height="4" fill="#D99B0B"/>
+
+          <!-- MAP -->
+          <rect x="642" y="86" width="234" height="128" rx="3" fill="#FFFFFF" stroke="#8A6B14" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <text x="658" y="110" font-family="ui-sans-serif,system-ui" font-size="13" font-weight="600" fill="#11170F">MAP platform</text>
+          <text x="658" y="127" font-family="ui-monospace,monospace" font-size="10" fill="#6E7A70">api.modelbest.cn/v1</text>
+          <line x1="658" y1="138" x2="860" y2="138" stroke="#E8E8DE"/>
+          <text x="658" y="158" font-family="ui-monospace,monospace" font-size="10" fill="#3D4A41">MiniCPM-V 4.7 · OCR</text>
+          <text x="658" y="174" font-family="ui-monospace,monospace" font-size="10" fill="#3D4A41">VoxCPM2 · o5 realtime</text>
+          <text x="658" y="196" font-family="ui-sans-serif,system-ui" font-size="10" fill="#8A6B14">optional — local engine is the fallback</text>
+
+          <!-- wires -->
+          <line x1="250" y1="150" x2="330" y2="150" stroke="#2C6B4C" stroke-width="1.4" marker-end="url(#ar)"/>
+          <text x="256" y="142" font-family="ui-monospace,monospace" font-size="9.5" fill="#2C6B4C">JPEG over HTTP</text>
+          <line x1="564" y1="150" x2="636" y2="150" stroke="#8A6B14" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ar2)"/>
+          <text x="566" y="142" font-family="ui-monospace,monospace" font-size="9.5" fill="#8A6B14">image → copy</text>
+          <line x1="336" y1="272" x2="150" y2="272" stroke="#DCDCD1" stroke-width="1.2" marker-end="url(#ar)"/>
+          <text x="150" y="288" font-family="ui-sans-serif,system-ui" font-size="10" fill="#98A29A">press shutter in the browser → one request to the board</text>
+        </svg>
+      </div>
+
+      <div class="arch-legend">
+        <div><b>No cloud in the path.</b> Capture and rendering are local; only copywriting may leave the device.</div>
+        <div><b>Camera is never held.</b> 20s idle release, explicit <b>/close</b> after every shot.</div>
+      </div>
+    </section>
+
+    <!-- ============ specs ============ -->
+    <section id="specs">
+      <div class="sec-head">
+        <h2>Specification</h2>
+        <span>measured on the board, not estimated</span>
+      </div>
+      <table>
+        <tbody>
+          <tr><th>Capture</th><td>Sipeed MaixCAM2 · AX630C · 2.4" touch · dual mic · Wi-Fi 6 · PMOD 20 IO</td></tr>
+          <tr><th>Frame</th><td><code>1280 × 960</code> JPEG, q=90, ≈218 KB — the driver rejects any RGB888 frame taller than 960 px</td></tr>
+          <tr><th>Frame time</th><td>0.2 – 1.1 s per capture, first call slower while the ISP initialises</td></tr>
+          <tr><th>Board memory</th><td>447 MB total, ~250 MB available with the service running</td></tr>
+          <tr><th>Service</th><td><code>cam_server.py</code> under systemd, port 8000, CORS open, three endpoints</td></tr>
+          <tr><th>Device policy</th><td>Camera is exclusive. Released on <code>/close</code> or after 20 s idle; PID written to <code>run/busy</code> while held so OTA never interrupts a shot</td></tr>
+          <tr><th>Models</th><td>MiniCPM-V 4.7 (35B-A3B) for vision → copy · MiniCPM-OCR 1.0 · VoxCPM2 · minicpm-o5-realtime</td></tr>
+          <tr><th>Workbench</th><td>Single HTML file, no dependencies, no build step. Canvas for image metrics and the reel; MediaRecorder for export</td></tr>
+          <tr><th>Outputs</th><td>Markdown listing (5 locales) · WebM reel (720×1280) · media plan with CPA and ROAS</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ============ code ============ -->
+    <section id="code">
+      <div class="sec-head">
+        <h2>Code</h2>
+        <span>the parts worth reading</span>
+      </div>
+      <p class="sub">
+        All of it is in the repository: the board service, the workbench page and the systemd unit.
+        The two snippets below are the ones that took the longest to get right.
+      </p>
+
+      <div class="code-block">
+        <header>
+          <b>pinea-cam.service</b>
+          <button type="button" data-copy="unit">copy</button>
+        </header>
+        <pre id="unit"><span class="c"># The board's libraries live in five directories. systemd does not read
+# /etc/environment, so the path has to be spelled out or every import fails.</span>
+[Service]
+Environment=<span class="s">LD_LIBRARY_PATH=/usr/local/lib:/usr/lib:/opt/lib:/opt/usr/lib:/soc/lib</span>
+ExecStart=<span class="s">/usr/bin/python3 /root/pinea-cam/cam_server.py</span>
+Restart=always</pre>
+      </div>
+
+      <div class="code-block">
+        <header>
+          <b>the main-thread rule</b>
+          <button type="button" data-copy="thread">copy</button>
+        </header>
+        <pre id="thread"><span class="c"># MaixPy installs a signal handler when it opens the camera, so
+# camera.Camera() raises "signal only works in main thread" anywhere
+# else. HTTP threads only enqueue the request; the main thread owns
+# the device and closes it after 20 s of silence.</span>
+<span class="k">def</span> request_frame(quality):
+    ev, out = threading.Event(), {}
+    _jobs.put((ev, out, quality))
+    <span class="k">if not</span> ev.wait(timeout=<span class="s">25</span>):
+        <span class="k">raise</span> RuntimeError(<span class="s">'camera timeout'</span>)
+    <span class="k">if</span> <span class="s">'error'</span> <span class="k">in</span> out:
+        <span class="k">raise</span> out[<span class="s">'error'</span>]
+    <span class="k">return</span> out[<span class="s">'data'</span>]</pre>
+      </div>
+
+      <div class="code-block">
+        <header>
+          <b>try it with curl</b>
+          <button type="button" data-copy="curl">copy</button>
+        </header>
+        <pre id="curl">curl -s <span class="s">http://172.20.10.3:8000/health</span>
+curl -s <span class="s">"http://172.20.10.3:8000/shot?q=92"</span> -o shot.jpg
+curl -s <span class="s">http://172.20.10.3:8000/close</span></pre>
+      </div>
+
+      <div class="act" style="margin-top:18px;max-width:420px">
+        <a class="btn" id="repoLink" href="https://github.com/TheNight-Watch/pinea-30" target="_blank" rel="noopener">View the repository</a>
+        <p>Board service, workbench, unit file, and this page. No keys are committed.</p>
+      </div>
+    </section>
+
+    <!-- ============ quickstart ============ -->
+    <section id="run">
+      <div class="sec-head">
+        <h2>Run it yourself</h2>
+        <span>four steps</span>
+      </div>
+      <ol class="qs">
+        <li>Put the board on the same network as your laptop and open the page in any browser.</li>
+        <li>Copy the service over: <code>scp -r board/pinea-cam root@&lt;board&gt;:/root/</code> — default password is <code>sipeed</code>.</li>
+        <li>Install and start it: <code>install -m644 /root/pinea-cam/pinea-cam.service /etc/systemd/system/ &amp;&amp; systemctl enable --now pinea-cam</code></li>
+        <li>In the workbench, enter <code>http://&lt;board&gt;:8000</code>, press <b>Connect</b>, then <b>Live</b>, then shoot.</li>
+      </ol>
+      <p class="film-note">
+        Close any sample app on the board before you connect. The camera is exclusive, and the service will say so
+        plainly instead of failing quietly.
+      </p>
+    </section>
+
+  </main>
+
+  <aside class="panel">
+    <div class="panel-inner">
+      <div class="act">
+        <a class="btn" href="workbench.html" target="_blank" rel="noopener">Open the workbench</a>
+        <a class="alt" href="#video">Watch the demo</a>
+        <a class="alt" id="repoLink2" href="https://github.com/TheNight-Watch/pinea-30" target="_blank" rel="noopener">Source on GitHub</a>
+        <p>Works without a board — you can upload a photo, or use the built-in synthetic sample.</p>
+      </div>
+
+      <h4>Built on</h4>
+      <div class="chips">
+        <span>MaixCAM2</span><span>MaixPy 4.12.6</span><span>MiniCPM-V 4.7</span>
+        <span>MAP platform</span><span>Canvas</span><span>MediaRecorder</span>
+      </div>
+
+      <h4>Status</h4>
+      <div class="chips">
+        <span>capture ✓</span><span>QC ✓</span><span>copy ✓</span><span>reel ✓</span><span>media ✓</span>
+      </div>
+    </div>
+  </aside>
+
+</div>
+</div>
+
+<footer>
+  <span>PINEA 30 — built for the OpenBMB × Sipeed 松果CAM hackathon, December 2026.</span>
+  <a href="workbench.html">Workbench</a>
+  <a id="repoLink3" href="https://github.com/TheNight-Watch/pinea-30">GitHub</a>
+  <span style="margin-left:auto">Shenzhen</span>
+</footer>
+
+<script>
+"use strict";
+
+/* ---- one place to change the repo URL ---- */
+const REPO = "https://github.com/TheNight-Watch/pinea-30";
+["repoLink", "repoLink2", "repoLink3"].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.href = REPO;
+});
+
+/* ---- sample output, five markets ---- */
+const SAMPLE = {
+  en: {
+    label: "English", code: "EN", limit: 200,
+    title: "Individually Wrapped, Low-Sugar Cocoa Cream Cup — Fresh on Arrival",
+    bullets: [
+      "Individually wrapped: one cup per serving, nothing to cut or portion",
+      "Low sugar formula, so it works as an afternoon snack, not a dessert",
+      "Ready to eat straight from the pack — no fridge, no prep",
+      "Ships from Shenzhen within 48 h with tracking; 30-day returns"
+    ],
+    kw: ["individually wrapped dessert", "low sugar snack", "cocoa cream cup", "bakery cup", "office snack", "asian bakery", "gift box snack", "ready to eat"]
+  },
+  es: {
+    label: "Español", code: "ES", limit: 120,
+    title: "Vaso de crema de cacao bajo en azúcar, envasado individual — llega fresco",
+    bullets: [
+      "Envasado individual: una ración por vaso, sin cortes ni porciones",
+      "Fórmula baja en azúcar, ideal para la merienda y no para el postre",
+      "Listo para comer, sin nevera y sin preparación",
+      "Envío desde Shenzhen en 48 h con seguimiento; devolución en 30 días"
+    ],
+    kw: ["postre envasado", "snack bajo en azúcar", "vaso de cacao", "merienda oficina", "bollería asiática", "listo para comer"]
+  },
+  de: {
+    label: "Deutsch", code: "DE", limit: 120,
+    title: "Einzeln verpackter Kakao-Creme-Becher, zuckerarm — frisch ankommen",
+    bullets: [
+      "Einzeln verpackt: eine Portion pro Becher, nichts zu schneiden",
+      "Zuckerarme Rezeptur — für den Nachmittag, nicht als Dessert",
+      "Sofort verzehrfertig, ohne Kühlung und ohne Vorbereitung",
+      "Versand aus Shenzhen in 48 Std. inkl. Tracking; 30 Tage Rückgabe"
+    ],
+    kw: ["einzeln verpackter Snack", "zuckerarmer Snack", "Kakao-Creme", "Büro-Snack", "Asia-Bäckerei", "sofort verzehrfertig"]
+  },
+  fr: {
+    label: "Français", code: "FR", limit: 120,
+    title: "Coupe de crème au cacao pauvre en sucre, emballage individuel — arrive bien frais",
+    bullets: [
+      "Emballage individuel : une portion par coupe, rien à découper",
+      "Recette pauvre en sucre, pensée pour la pause de l'après-midi",
+      "Prêt à manger, sans réfrigérateur et sans préparation",
+      "Expédié de Shenzhen sous 48 h avec suivi ; retour sous 30 jours"
+    ],
+    kw: ["dessert emballé", "snack pauvre en sucre", "crème au cacao", "snack bureau", "pâtisserie asiatique", "prêt à manger"]
+  },
+  ja: {
+    label: "日本語", code: "JA", limit: 120,
+    title: "個包装・低糖のココアクリームカップ｜新鮮なまま届く",
+    bullets: [
+      "個包装：1カップ1食分、切る手間も分ける手間もなし",
+      "低糖処方で、デザートではなく午後の間食として使える",
+      "そのまま食べられる。冷蔵も下ごしらえも不要",
+      "深センから48時間以内に追跡付きで発送、30日以内の返品OK"
+    ],
+    kw: ["個包装 スイーツ", "低糖 スナック", "ココアクリーム", "オフィス 間食", "アジア 焼き菓子", "そのまま食べられる"]
+  }
+};
+
+const ORDER = ["en", "es", "de", "fr", "ja"];
+let cur = "en";
+
+const tabs = document.getElementById("tabs");
+ORDER.forEach(code => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "tab";
+  b.setAttribute("role", "tab");
+  b.dataset.code = code;
+  b.innerHTML = SAMPLE[code].label + "<u>" + SAMPLE[code].code + "</u>";
+  b.addEventListener("click", () => { cur = code; renderSample(); });
+  tabs.appendChild(b);
+});
+
+function renderSample() {
+  const d = SAMPLE[cur];
+  [...tabs.children].forEach(b => b.setAttribute("aria-selected", b.dataset.code === cur ? "true" : "false"));
+  document.getElementById("sTitle").textContent = d.title;
+  document.getElementById("sChars").textContent =
+    d.title.length + " characters, platform limit " + d.limit;
+
+  const ul = document.getElementById("sBullets");
+  ul.textContent = "";
+  d.bullets.forEach(t => {
+    const li = document.createElement("li");
+    li.textContent = t;
+    ul.appendChild(li);
+  });
+
+  const kw = document.getElementById("sKw");
+  kw.textContent = "";
+  d.kw.forEach(t => {
+    const s = document.createElement("span");
+    s.textContent = t;
+    kw.appendChild(s);
+  });
+}
+renderSample();
+
+/* ---- copy buttons ---- */
+document.querySelectorAll("[data-copy]").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    const src = document.getElementById(btn.dataset.copy);
+    const text = src.innerText.replace(/\u00a0/g, " ");
+    try {
+      await navigator.clipboard.writeText(text);
+      const old = btn.textContent;
+      btn.textContent = "copied";
+      setTimeout(() => { btn.textContent = old; }, 1400);
+    } catch (e) {
+      btn.textContent = "select it";
+    }
+  });
+});
+
+/* ---- reveal the real video when it exists ---- */
+(function () {
+  const video = document.getElementById("demoVideo");
+  const ph = document.getElementById("filmPlaceholder");
+  video.src = "demo.mp4";
+  video.addEventListener("loadedmetadata", () => {
+    video.style.display = "block";
+    ph.style.display = "none";
+  });
+  video.addEventListener("error", () => {
+    video.style.display = "none";
+    ph.style.display = "grid";
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+[Unit]
+Description=PineaCam photo server for 30s listing workbench
+After=network.target
+
+[Service]
+Type=simple
+Environment=LD_LIBRARY_PATH=/usr/local/lib:/usr/lib:/opt/lib:/opt/usr/lib:/soc/lib
+ExecStart=/usr/bin/python3 /root/pinea-cam/cam_server.py
+WorkingDirectory=/root/pinea-cam
+Restart=always
+RestartSec=5
+StandardOutput=append:/var/log/pinea-cam.log
+StandardError=append:/var/log/pinea-cam.log
+
+[Install]
+WantedBy=multi-user.target

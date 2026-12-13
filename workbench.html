@@ -1,0 +1,1704 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>30 秒跨境上架工作台</title>
+<style>
+  :root{
+    --paper:#EDEEE8;
+    --card:#FBFBF6;
+    --ink:#15201B;
+    --muted:#6C7770;
+    --faint:#94998F;
+    --pine:#17402F;
+    --pine-mid:#2F6B4E;
+    --signal:#D9451A;
+    --line:#D5D8CE;
+    --line-soft:#E5E7DE;
+    --ok:#2F6B4E;
+    --warn:#B4801A;
+    --radius:3px;
+    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    --serif:"Songti SC","Noto Serif SC","Source Han Serif SC",SimSun,serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:var(--sans);
+    font-size:13px;
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;background:none;border:none}
+  :focus-visible{outline:2px solid var(--pine-mid);outline-offset:2px}
+
+  /* ---------- shell ---------- */
+  .shell{
+    display:grid;
+    grid-template-columns:308px minmax(0,1fr) 336px;
+    grid-template-rows:auto auto minmax(0,1fr);
+    height:100vh;
+  }
+  .topbar{
+    grid-column:1/-1;
+    display:flex;align-items:center;gap:20px;
+    padding:0 20px;height:56px;
+    background:var(--pine);color:#EDEEE8;
+    border-bottom:1px solid #0E2B1F;
+  }
+  .brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+  .brand h1{
+    font-family:var(--serif);font-size:19px;font-weight:600;
+    letter-spacing:.5px;white-space:nowrap;
+  }
+  .brand span{font-size:11px;color:#9BB5A5;letter-spacing:.4px;white-space:nowrap}
+  .topbar .spacer{flex:1}
+  .sla{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
+  .sla .clock{
+    font-family:var(--serif);font-size:26px;line-height:1;
+    color:#fff;min-width:82px;text-align:right;
+  }
+  .sla .clock.over{color:#FFB59B}
+  .sla .meta{font-size:10.5px;color:#9BB5A5;line-height:1.3}
+  .sla .meta b{color:#EDEEE8;font-weight:600}
+
+  /* ---------- step rail ---------- */
+  .rail{
+    grid-column:1/-1;
+    display:grid;grid-template-columns:repeat(4,1fr);
+    background:var(--card);border-bottom:1px solid var(--line);
+  }
+  .step{
+    display:flex;align-items:center;gap:10px;
+    padding:9px 18px;border-right:1px solid var(--line-soft);
+    font-size:12px;color:var(--faint);position:relative;
+  }
+  .step:last-child{border-right:none}
+  .step i{
+    font-family:var(--serif);font-style:normal;font-size:12px;
+    width:19px;height:19px;display:grid;place-items:center;
+    border:1px solid currentColor;border-radius:50%;flex:none;
+  }
+  .step b{font-weight:500}
+  .step .val{margin-left:auto;font-variant-numeric:tabular-nums;font-size:11px}
+  .step.done{color:var(--pine)}
+  .step.done i{background:var(--pine);color:var(--card);border-color:var(--pine)}
+  .step.active{color:var(--ink)}
+  .step.active i{border-color:var(--signal);color:var(--signal)}
+  .step.active::after{
+    content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--signal);
+    animation:fill 1.6s linear infinite;
+    transform-origin:left;
+  }
+  @keyframes fill{0%{transform:scaleX(.05)}100%{transform:scaleX(1)}}
+
+  /* ---------- panels ---------- */
+  .col{
+    overflow-y:auto;overflow-x:hidden;
+    padding:14px 16px 40px;
+    min-height:0;
+  }
+  .col.left{border-right:1px solid var(--line)}
+  .col.right{border-left:1px solid var(--line);background:var(--card)}
+
+  .kicker{
+    font-family:var(--serif);font-size:12.5px;letter-spacing:1px;color:var(--pine);
+    display:flex;align-items:center;gap:8px;margin-bottom:10px;
+  }
+  .kicker::after{content:"";flex:1;height:1px;background:var(--line)}
+  .kicker em{font-style:normal;font-size:10.5px;letter-spacing:0;color:var(--faint);font-family:var(--sans)}
+
+  /* ---------- stage ---------- */
+  .stage{
+    position:relative;aspect-ratio:4/3;width:100%;
+    background:
+      repeating-linear-gradient(135deg,#DBDCD4 0 6px,#D6D7CF 6px 12px);
+    border:1px solid var(--line);border-radius:var(--radius);
+    overflow:hidden;display:grid;place-items:center;
+  }
+  .stage video,.stage canvas,.stage img{width:100%;height:100%;object-fit:cover;display:block}
+  .stage .empty{
+    text-align:center;color:#7C877E;padding:16px;position:relative;z-index:2;
+    background:rgba(237,238,232,.82);inset:0;position:absolute;
+    display:flex;flex-direction:column;justify-content:center;gap:6px;
+  }
+  .stage .empty p{font-size:12px}
+  .stage .empty small{font-size:10.5px;color:#8E988F;display:block;line-height:1.5}
+  .stage .tag{
+    position:absolute;top:8px;left:8px;z-index:3;
+    background:rgba(21,32,27,.86);color:#EDEEE8;font-size:10px;
+    padding:2px 7px;border-radius:2px;letter-spacing:.3px;
+  }
+  .stage .tag.live::before{
+    content:"";display:inline-block;width:5px;height:5px;border-radius:50%;
+    background:var(--signal);margin-right:5px;vertical-align:middle;
+    animation:blink 1.4s steps(1) infinite;
+  }
+  @keyframes blink{50%{opacity:.25}}
+
+  .boardbar{display:flex;gap:6px;align-items:center;margin-bottom:9px;flex-wrap:wrap}
+  .boardbar .input{flex:1;min-width:120px;padding:4px 7px;font-size:11px}
+  .dotstat{
+    font-size:10.5px;color:var(--faint);display:inline-flex;align-items:center;gap:4px;
+    line-height:1.3;
+  }
+  .dotstat::before{content:"";width:6px;height:6px;border-radius:50%;background:#B9BDB2;flex:none}
+  .dotstat.on{color:var(--pine)}
+  .dotstat.on::before{background:var(--pine-mid)}
+  .dotstat.bad{color:var(--signal)}
+  .dotstat.bad::before{background:var(--signal)}
+
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    border:1px solid var(--pine);color:var(--card);background:var(--pine);
+    padding:7px 13px;border-radius:var(--radius);font-size:12.5px;font-weight:500;
+    transition:background .15s,border-color .15s;
+  }
+  .btn:hover{background:var(--pine-mid);border-color:var(--pine-mid)}
+  .btn.ghost{background:transparent;color:var(--pine);border-color:var(--line)}
+  .btn.ghost:hover{background:#E4E6DD;border-color:#C3C7BB}
+  .btn.signal{background:var(--signal);border-color:var(--signal);color:#fff}
+  .btn.signal:hover{background:#B93A13;border-color:#B93A13}
+  .btn[disabled]{opacity:.42;cursor:not-allowed}
+  .btn.sm{padding:4px 9px;font-size:11.5px}
+  .btn-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+  .btn-row .btn{flex:1}
+
+  /* ---------- metric list ---------- */
+  .metrics{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line-soft);margin-top:12px;border:1px solid var(--line-soft)}
+  .metric{background:var(--card);padding:7px 9px}
+  .metric dt{font-size:10.5px;color:var(--muted)}
+  .metric dd{font-size:15px;font-variant-numeric:tabular-nums;font-family:var(--serif);line-height:1.2}
+  .metric dd small{font-size:9.5px;font-family:var(--sans);color:var(--faint);margin-left:2px}
+
+  .guide{list-style:none;margin-top:12px;display:flex;flex-direction:column;gap:0}
+  .guide li{
+    display:grid;grid-template-columns:16px 1fr;gap:8px;
+    padding:7px 0;border-top:1px solid var(--line-soft);font-size:11.5px;line-height:1.5;
+  }
+  .guide li:first-child{border-top:none}
+  .guide .dot{width:6px;height:6px;border-radius:50%;margin-top:6px;background:var(--pine-mid)}
+  .guide .dot.warn{background:var(--warn)}
+  .guide .dot.bad{background:var(--signal)}
+  .guide li span.ev{color:var(--faint);font-variant-numeric:tabular-nums;font-size:10.5px}
+  .guide li p{color:#3A453E}
+  .empty-note{font-size:11.5px;color:var(--faint);padding:14px 0;line-height:1.6}
+
+  /* ---------- chips ---------- */
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+  .chip{
+    border:1px solid var(--line);background:var(--card);border-radius:2px;
+    padding:3px 8px;font-size:11.5px;color:#455049;
+  }
+  .chip[aria-pressed="true"]{background:var(--pine);color:var(--card);border-color:var(--pine)}
+  .chip:hover{border-color:#AEB4A8}
+  .field-label{font-size:10.5px;color:var(--muted);margin-top:13px;display:block}
+
+  /* ---------- listing doc ---------- */
+  .doc-head{
+    display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;
+    padding-bottom:9px;border-bottom:2px solid var(--pine);
+  }
+  .doc-head h2{font-family:var(--serif);font-size:17px;font-weight:600;letter-spacing:.4px}
+  .doc-head .codes{display:flex;gap:14px;margin-left:auto;font-size:10.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .doc-head .codes b{color:var(--pine);font-weight:600}
+  .langtabs{display:flex;gap:0;margin:12px 0 0;border-bottom:1px solid var(--line)}
+  .langtab{
+    padding:6px 14px 7px;font-size:12px;color:var(--muted);border:1px solid transparent;border-bottom:2px solid transparent;
+    position:relative;top:1px;
+  }
+  .langtab[aria-selected="true"]{color:var(--pine);border-bottom-color:var(--pine);font-weight:600}
+  .langtab:hover{color:var(--ink)}
+  .langtab .n{font-size:9.5px;color:var(--faint);margin-left:4px}
+
+  .block{padding:14px 0;border-bottom:1px solid var(--line-soft)}
+  .block:last-child{border-bottom:none}
+  .block h3{
+    font-size:10.5px;color:var(--muted);letter-spacing:.6px;margin-bottom:8px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .block h3 .count{
+    font-variant-numeric:tabular-nums;font-size:10px;color:var(--faint);
+    border:1px solid var(--line);padding:0 4px;border-radius:2px;
+  }
+  .block h3 .count.over{color:var(--signal);border-color:var(--signal)}
+  .title-line{
+    font-family:var(--serif);font-size:20px;line-height:1.45;letter-spacing:.2px;
+    padding:10px 0;min-height:2.9em;
+  }
+  .title-line .ph{color:#AEB4A8}
+  .bullets{list-style:none;display:flex;flex-direction:column;gap:6px}
+  .bullets li{display:grid;grid-template-columns:15px 1fr;gap:7px;font-size:12.5px;line-height:1.55}
+  .bullets li::before{content:"—";color:var(--faint)}
+  .kw-cloud{display:flex;flex-wrap:wrap;gap:5px}
+  .kw{
+    font-size:11.5px;padding:2px 7px;border-radius:2px;border:1px solid var(--line-soft);
+    background:#F2F3EC;color:#3E4A42;display:inline-flex;gap:5px;align-items:center;
+  }
+  .kw u{text-decoration:none;font-size:9px;color:var(--faint);letter-spacing:.3px}
+  .kw.core{background:#E4EBE3;border-color:#C9D5C6;color:var(--pine)}
+  .kw.long{background:#F5F1E6;border-color:#E3DCC6;color:#6B5A2C}
+
+  .placeholder-zone{
+    display:grid;place-items:center;text-align:center;
+    padding:52px 30px;color:var(--faint);line-height:1.7;
+  }
+  .placeholder-zone strong{display:block;font-family:var(--serif);font-size:15px;color:var(--muted);margin-bottom:4px;font-weight:500}
+
+  /* ---------- video ---------- */
+  .reel{
+    position:relative;width:100%;aspect-ratio:9/16;max-height:290px;
+    background:#0E1512;border:1px solid #0E1512;border-radius:var(--radius);
+    overflow:hidden;display:grid;place-items:center;
+  }
+  .reel canvas{width:100%;height:100%;object-fit:contain}
+  .reel .ph{
+    color:#5D6B62;font-size:11.5px;text-align:center;padding:20px;line-height:1.7;
+  }
+  .shots{list-style:none;margin-top:9px;display:flex;flex-direction:column;gap:0}
+  .shots li{
+    display:grid;grid-template-columns:34px 1fr;gap:8px;padding:6px 0;font-size:11px;
+    border-top:1px dotted var(--line);color:#3E4A42;
+  }
+  .shots li:first-child{border-top:none}
+  .shots .t{color:var(--faint);font-variant-numeric:tabular-nums;font-size:10px}
+
+  /* ---------- ads ---------- */
+  .ads-cards{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line-soft);border:1px solid var(--line-soft);margin-top:9px}
+  .ads-cards div{background:var(--card);padding:8px 9px}
+  .ads-cards dt{font-size:10px;color:var(--muted)}
+  .ads-cards dd{font-family:var(--serif);font-size:17px;line-height:1.2;font-variant-numeric:tabular-nums}
+  .ads-cards dd.good{color:var(--pine)}
+  .ads-cards dd.bad{color:var(--signal)}
+  .range{width:100%;margin-top:6px;accent-color:var(--pine)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .input{
+    width:100%;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:5px 8px;font-size:12px;font-variant-numeric:tabular-nums;
+  }
+  .input:focus{border-color:var(--pine-mid);outline:none}
+  .pace{width:100%;height:52px;margin-top:8px;display:block}
+  .hint{font-size:10.5px;color:var(--faint);line-height:1.55;margin-top:7px}
+
+  /* ---------- toast / settings ---------- */
+  .toast-wrap{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+  .toast{
+    background:var(--ink);color:#EDEEE8;font-size:12px;padding:7px 13px;border-radius:2px;
+    box-shadow:0 4px 18px rgba(21,32,27,.22);max-width:min(520px,88vw);
+  }
+  .toast.bad{background:#7A2A12}
+
+  dialog{
+    border:1px solid var(--line);border-radius:4px;padding:0;background:var(--card);
+    width:min(460px,92vw);color:var(--ink);
+  }
+  dialog::backdrop{background:rgba(21,32,27,.42)}
+  .dlg-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .dlg-head h2{font-family:var(--serif);font-size:15px;font-weight:600}
+  .dlg-body{padding:14px 16px 18px}
+  .dlg-body label{display:block;font-size:11px;color:var(--muted);margin-bottom:3px;margin-top:11px}
+  .dlg-body label:first-child{margin-top:0}
+  .dlg-body .input{padding:6px 8px}
+  .dlg-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+  .badge{
+    display:inline-flex;align-items:center;gap:5px;font-size:10px;padding:2px 6px;
+    border:1px solid var(--line);border-radius:2px;color:var(--muted);white-space:nowrap;
+  }
+  .badge.on{border-color:#C9D5C6;background:#E4EBE3;color:var(--pine)}
+  .badge.on::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--pine-mid)}
+
+  .spin{display:inline-block;width:11px;height:11px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  @media (max-width:1180px){
+    .shell{grid-template-columns:280px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto}
+    .col.right{grid-column:1/-1;border-left:none;border-top:1px solid var(--line);max-height:52vh}
+  }
+  @media (max-width:820px){
+    .shell{display:block;height:auto}
+    .topbar{position:sticky;top:0;z-index:20;flex-wrap:wrap;height:auto;padding:9px 14px;gap:10px}
+    .rail{position:sticky;top:0;z-index:19}
+    .step{padding:8px 10px;font-size:11px}
+    .step .val{display:none}
+    .col{border:none!important;max-height:none}
+    .col.left{border-bottom:1px solid var(--line)!important}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header class="topbar">
+    <div class="brand">
+      <h1>30 秒跨境上架工作台</h1>
+      <span>PINEA · 采集到投放</span>
+    </div>
+    <div class="spacer"></div>
+    <div class="sla">
+      <div>
+        <div class="meta">本次用时 / 目标 <b>30s</b></div>
+        <div class="clock" id="clock">0.0<span style="font-size:13px">s</span></div>
+      </div>
+    </div>
+    <div style="display:flex;gap:7px;align-items:center">
+      <span class="badge" id="engineBadge">本地模板引擎</span>
+      <button class="btn ghost sm" id="openSettings" style="border-color:#3B6353;color:#CFDDD4;background:transparent">接入模型</button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="上架流程">
+    <div class="step" id="s1"><i>01</i><b>拍摄</b><span class="val"></span></div>
+    <div class="step" id="s2"><i>02</i><b>图像体检</b><span class="val"></span></div>
+    <div class="step" id="s3"><i>03</i><b>多语言文案</b><span class="val"></span></div>
+    <div class="step" id="s4"><i>04</i><b>短视频与投放</b><span class="val"></span></div>
+  </nav>
+
+  <!-- ============ LEFT: capture ============ -->
+  <section class="col left">
+    <div class="kicker">采集台 <em>CAPTURE</em></div>
+
+    <div class="boardbar">
+      <input class="input" id="boardUrl" value="http://172.20.10.3:8000" spellcheck="false" aria-label="板端地址">
+      <button class="btn ghost sm" id="btnBoard">连板子</button>
+      <button class="btn ghost sm" id="btnLive" disabled>取景</button>
+      <span class="dotstat" id="boardStat">未连接</span>
+    </div>
+
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted style="display:none"></video>
+      <canvas id="shotCanvas" style="display:none"></canvas>
+      <img id="shotImg" alt="商品照片" style="display:none">
+      <div class="empty" id="stageEmpty">
+        <p>对准商品，保持背景干净</p>
+        <small>连上松果CAM 后点「取景」，也可以在电脑上拍或上传图片</small>
+      </div>
+      <div class="tag" id="stageTag" style="display:none"></div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn signal" id="btnShoot">拍一张</button>
+      <button class="btn ghost" id="btnUpload">上传</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn ghost sm" id="btnSample">合成示例图</button>
+      <button class="btn ghost sm" id="btnReset">清空重来</button>
+    </div>
+    <input type="file" id="file" accept="image/*" hidden>
+
+    <label class="field-label">品类</label>
+    <div class="chips" id="catChips"></div>
+
+    <label class="field-label">主推卖点（最多选 2 个）</label>
+    <div class="chips" id="attrChips"></div>
+
+    <div class="kicker" style="margin-top:18px">图像体检 <em>QC</em></div>
+    <dl class="metrics" id="metrics">
+      <div class="metric"><dt>背景纯净度</dt><dd id="mBg">—</dd></div>
+      <div class="metric"><dt>商品占比</dt><dd id="mCover">—</dd></div>
+      <div class="metric"><dt>平均亮度</dt><dd id="mLum">—</dd></div>
+      <div class="metric"><dt>清晰度</dt><dd id="mSharp">—</dd></div>
+    </dl>
+    <ul class="guide" id="guide">
+      <li><span class="dot"></span><p style="color:#94998F">拍完自动给出可执行的拍摄建议。</p></li>
+    </ul>
+  </section>
+
+  <!-- ============ MIDDLE: listing doc ============ -->
+  <section class="col mid">
+    <div class="doc-head">
+      <h2>上架单</h2>
+      <div class="codes">
+        <span>SKU <b id="skuCode">—</b></span>
+        <span>品类 <b id="catCode">—</b></span>
+        <span>语言 <b id="langCount">5</b></span>
+      </div>
+    </div>
+    <div class="langtabs" id="langTabs" role="tablist"></div>
+    <div id="docBody">
+      <div class="placeholder-zone">
+        <div>
+          <strong>还没有素材</strong>
+          先在左侧拍一张商品图，再点「生成上架单」。<br>
+          标题、卖点、关键词会按 5 种语言一次性出齐。
+        </div>
+      </div>
+    </div>
+    <div class="btn-row" id="genRow" style="margin-top:14px">
+      <button class="btn signal" id="btnGen" disabled>生成上架单</button>
+      <button class="btn ghost" id="btnRewrite" disabled>换一组写法</button>
+      <button class="btn ghost" id="btnExport" disabled>导出</button>
+    </div>
+  </section>
+
+  <!-- ============ RIGHT: video + ads ============ -->
+  <section class="col right">
+    <div class="kicker">短视频 <em>15s · 9:16</em></div>
+    <div class="reel" id="reel">
+      <div class="ph" id="reelPh">生成文案后<br>自动排分镜并渲染</div>
+      <canvas id="reelCanvas" width="720" height="1280" style="display:none"></canvas>
+    </div>
+    <ul class="shots" id="shotList"></ul>
+    <div class="btn-row">
+      <button class="btn" id="btnReel" disabled>渲染预览</button>
+      <button class="btn ghost" id="btnExportVideo" disabled>导出 MP4/WebM</button>
+    </div>
+    <div class="hint">分镜按钩子 → 商品 → 细节 → 行动按钮排，字幕跟随所选语言。</div>
+
+    <div class="kicker" style="margin-top:20px">投放测算 <em>MEDIA</em></div>
+    <div class="chips" id="platChips"></div>
+
+    <label class="field-label">日预算（USD）<span id="budgetVal" style="float:right;color:var(--pine);font-variant-numeric:tabular-nums">$120</span></label>
+    <input type="range" class="range" id="budget" min="20" max="2000" step="10" value="120">
+
+    <div class="row2">
+      <div><label class="field-label" style="margin-top:6px">CPM</label><input class="input" id="cpm" value="9.5"></div>
+      <div><label class="field-label" style="margin-top:6px">客单价</label><input class="input" id="aov" value="29"></div>
+    </div>
+    <div class="row2">
+      <div><label class="field-label" style="margin-top:6px">CTR %</label><input class="input" id="ctr" value="2.1"></div>
+      <div><label class="field-label" style="margin-top:6px">CVR %</label><input class="input" id="cvr" value="3.8"></div>
+    </div>
+
+    <dl class="ads-cards">
+      <div><dt>预估展示</dt><dd id="aImp">—</dd></div>
+      <div><dt>预估点击</dt><dd id="aClk">—</dd></div>
+      <div><dt>预估订单</dt><dd id="aOrd">—</dd></div>
+      <div><dt>单均成本</dt><dd id="aCpa">—</dd></div>
+    </dl>
+    <dl class="ads-cards" style="margin-top:1px">
+      <div><dt>预估 GMV</dt><dd id="aGmv">—</dd></div>
+      <div><dt>ROAS</dt><dd id="aRoas">—</dd></div>
+    </dl>
+    <svg class="pace" id="pace" viewBox="0 0 320 52" preserveAspectRatio="none" aria-label="7 天预算节奏"></svg>
+    <div class="hint" id="adNote">冷启动建议 3 组素材各占 30% 预算，第 4 天按 ROAS 收口。</div>
+  </section>
+</div>
+
+<div class="toast-wrap" id="toasts"></div>
+
+<dialog id="settingsDlg">
+  <form method="dialog" class="dlg-inner" id="settingsForm">
+    <div class="dlg-head">
+      <h2>接入模型</h2>
+      <button class="btn ghost sm" value="cancel" type="submit">关闭</button>
+    </div>
+    <div class="dlg-body">
+      <p class="hint" style="margin:0 0 12px">
+        填了 Key 就用模型看图写文案，失败自动回到本地引擎。Key 只存在这台浏览器的 localStorage，不会上传到别处，也不会写进导出文件。
+      </p>
+      <label for="cfgBase">接口地址</label>
+      <input class="input" id="cfgBase" value="https://api.modelbest.cn/v1" spellcheck="false">
+      <label for="cfgModel">模型 ID</label>
+      <input class="input" id="cfgModel" value="MiniCPM-V-4.7-35B-A3B" spellcheck="false">
+      <label for="cfgKey">API Key</label>
+      <input class="input" id="cfgKey" type="password" placeholder="sk-..." spellcheck="false" autocomplete="off">
+      <p class="hint">松果CAM 用的 MAP 平台同地址。个人 Key 在 platform.modelbest.cn 控制台创建；如果浏览器提示跨域被拦，说明对方没开 CORS，本地引擎仍然可用。</p>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn ghost" value="clear" type="submit" id="cfgClear">清除 Key</button>
+      <button class="btn" value="save" type="submit">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+
+/* ==================== 1. 内容数据 ==================== */
+const LANGS = [
+  {id:'en', label:'English', short:'EN'},
+  {id:'es', label:'Español', short:'ES'},
+  {id:'de', label:'Deutsch', short:'DE'},
+  {id:'fr', label:'Français', short:'FR'},
+  {id:'ja', label:'日本語', short:'JA'},
+];
+const L = LANGS.map(l=>l.id);
+
+/* 每个品类的产品名词、四条卖点属性、卖点利益点、关键词基础池、平台默认值 */
+const CATS = {
+  apparel:{
+    zh:'服饰', code:'APP-01',
+    noun:{en:'Top',es:'Top',de:'Oberteil',fr:'Top',ja:'トップス'},
+    benefit:{
+      en:'all-day comfort', es:'comodidad todo el día', de:'Komfort den ganzen Tag',
+      fr:'confort toute la journée', ja:'一日中の快適さ'
+    },
+    attrs:[
+      {zh:'弹力面料', t:{en:'stretch fabric',es:'tejido elástico',de:'Stretchgewebe',fr:'tissu extensible',ja:'伸縮素材'}},
+      {zh:'透气', t:{en:'breathable',es:'transpirable',de:'atmungsaktiv',fr:'respirant',ja:'通気性'}},
+      {zh:'纯棉', t:{en:'100% cotton',es:'100% algodón',de:'100 % Baumwolle',fr:'100 % coton',ja:'綿100%'}},
+      {zh:'显瘦剪裁', t:{en:'slim-fit cut',es:'corte entallado',de:'schmaler Schnitt',fr:'coupe ajustée',ja:'スリムシルエット'}},
+    ],
+    kw:{en:['womens top','casual top','everyday wear','basic tee'],es:['top mujer','ropa casual','básico'],de:['Oberteil Damen','Freizeitlook','Basic'],fr:['top femme','vêtement casual','basique'],ja:['レディース トップス','カジュアル','ベーシック']},
+    aov:29, cpm:9.5, ctr:2.1, cvr:3.8,
+    tips:{zh:'服饰类跨境主图需 1:1 白底 + 4 张细节；建议再补模特上身与面料特写，退货率能明显降。'}
+  },
+  beauty:{
+    zh:'美妆个护', code:'BTY-02',
+    noun:{en:'Serum',es:'Sérum',de:'Serum',fr:'Sérum',ja:'セラム'},
+    benefit:{
+      en:'visible results in 14 days', es:'resultados visibles en 14 días', de:'sichtbare Ergebnisse in 14 Tagen',
+      fr:'résultats visibles en 14 jours', ja:'14日で実感できる変化'
+    },
+    attrs:[
+      {zh:'温和配方', t:{en:'gentle formula',es:'fórmula suave',de:'milde Formel',fr:'formule douce',ja:'低刺激処方'}},
+      {zh:'深层保湿', t:{en:'deep hydration',es:'hidratación profunda',de:'intensive Feuchtigkeit',fr:'hydratation profonde',ja:'深いうるおい'}},
+      {zh:'持妆/长效', t:{en:'long-lasting',es:'larga duración',de:'langanhaltend',fr:'longue tenue',ja:'長時間持続'}},
+      {zh:'敏感肌可用', t:{en:'sensitive-skin safe',es:'apto piel sensible',de:'für empfindliche Haut',fr:'peau sensible',ja:'敏感肌OK'}},
+    ],
+    kw:{en:['face serum','hydrating serum','skincare','daily routine'],es:['sérum facial','hidratante','cuidado facial'],de:['Gesichtsserum','Feuchtigkeit','Hautpflege'],fr:['sérum visage','hydratant','soin visage'],ja:['美容液','保湿','スキンケア']},
+    aov:32, cpm:11.2, ctr:1.9, cvr:3.2,
+    tips:{zh:'美妆类要遮掉非英文成分标签；瓶身正面满幅、标签可读，别让反光吃掉字。'}
+  },
+  digital:{
+    zh:'3C 数码', code:'DGT-03',
+    noun:{en:'Gadget',es:'Gadget',de:'Gadget',fr:'Gadget',ja:'ガジェット'},
+    benefit:{
+      en:'plug in and go', es:'conéctalo y listo', de:'einstecken und loslegen',
+      fr:'branchez et c\u2019est parti', ja:'挿すだけですぐ使える'
+    },
+    attrs:[
+      {zh:'快充', t:{en:'fast charging',es:'carga rápida',de:'Schnellladung',fr:'charge rapide',ja:'急速充電'}},
+      {zh:'便携', t:{en:'pocket-size',es:'tamaño bolsillo',de:'Taschenformat',fr:'format poche',ja:'ポケットサイズ'}},
+      {zh:'长续航', t:{en:'long battery life',es:'batería duradera',de:'lange Laufzeit',fr:'longue autonomie',ja:'長時間バッテリー'}},
+      {zh:'低延迟', t:{en:'low latency',es:'baja latencia',de:'geringe Latenz',fr:'faible latence',ja:'低遅延'}},
+    ],
+    kw:{en:['usb c charger','travel gadget','phone accessory','tech gift'],es:['cargador usb c','gadget viaje','accesorio móvil'],de:['USB-C Ladegerät','Reise-Gadget','Handyzubehör'],fr:['chargeur usb c','gadget voyage','accessoire téléphone'],ja:['USB-C 充電器','旅行 ガジェット','スマホ アクセサリー']},
+    aov:24, cpm:8.8, ctr:2.4, cvr:4.1,
+    tips:{zh:'3C 必须拍到接口与铭牌，认证标识（CE/FCC）要清楚，不然过不了平台审核。'}
+  },
+  home:{
+    zh:'家居日用', code:'HME-04',
+    noun:{en:'Home Essential',es:'Artículo de hogar',de:'Haushaltshelfer',fr:'Accessoire maison',ja:'暮らしの道具'},
+    benefit:{
+      en:'fits in any corner', es:'cabe en cualquier rincón', de:'passt in jede Ecke',
+      fr:'se glisse partout', ja:'すき間に収まる'
+    },
+    attrs:[
+      {zh:'免安装', t:{en:'no tools needed',es:'sin herramientas',de:'ohne Werkzeug',fr:'sans outil',ja:'工具不要'}},
+      {zh:'可折叠', t:{en:'foldable',es:'plegable',de:'faltbar',fr:'pliable',ja:'折りたたみ'}},
+      {zh:'静音', t:{en:'quiet operation',es:'funcionamiento silencioso',de:'flüsterleiser Betrieb',fr:'fonctionnement silencieux',ja:'静音設計'}},
+      {zh:'易清洁', t:{en:'easy to clean',es:'fácil de limpiar',de:'leicht zu reinigen',fr:'facile à nettoyer',ja:'お手入れ簡単'}},
+    ],
+    kw:{en:['home organizer','kitchen storage','small space','housewarming gift'],es:['organizador hogar','almacenaje cocina','espacio pequeño'],de:['Haushaltsorganizer','Küchenaufbewahrung','kleine Wohnung'],fr:['rangement maison','stockage cuisine','petit espace'],ja:['収納 グッズ','キッチン 収納','一人暮らし']},
+    aov:26, cpm:7.6, ctr:2.0, cvr:3.6,
+    tips:{zh:'家居类要有使用场景图，光拍白底没人买；至少一张真人使用的比例参照。'}
+  },
+  accessory:{
+    zh:'饰品配饰', code:'ACC-05',
+    noun:{en:'Accessory',es:'Accesorio',de:'Accessoire',fr:'Accessoire',ja:'アクセサリー'},
+    benefit:{
+      en:'layers with everything', es:'combina con todo', de:'zu allem kombinierbar',
+      fr:'se porte avec tout', ja:'どんな服にも合う'
+    },
+    attrs:[
+      {zh:'不易过敏', t:{en:'hypoallergenic',es:'hipoalergénico',de:'hautfreundlich',fr:'hypoallergénique',ja:'アレルギー配慮'}},
+      {zh:'可调节', t:{en:'adjustable',es:'ajustable',de:'verstellbar',fr:'réglable',ja:'調整可能'}},
+      {zh:'轻量', t:{en:'lightweight',es:'ligero',de:'leicht',fr:'léger',ja:'軽量'}},
+      {zh:'防水', t:{en:'water-resistant',es:'resistente al agua',de:'wasserfest',fr:'résistant à l\u2019eau',ja:'防水'}},
+    ],
+    kw:{en:['minimal jewelry','gold plated','gift for her','stackable ring'],es:['joyería minimalista','bañado en oro','regalo'],de:['Minimal Schmuck','vergoldet','Geschenk'],fr:['bijou minimaliste','plaqué or','cadeau'],ja:['ミニマル アクセサリー','ゴールド','プレゼント']},
+    aov:19, cpm:6.9, ctr:2.6, cvr:4.4,
+    tips:{zh:'饰品拍微距，组合平铺 + 单件特写各一张；金属反光用柔光布，别用直射灯。'}
+  },
+  food:{
+    zh:'食品饮料', code:'FOD-06',
+    noun:{en:'Snack',es:'Snack',de:'Snack',fr:'Snack',ja:'スナック'},
+    benefit:{
+      en:'fresh on arrival', es:'llega fresco', de:'frisch ankommen',
+      fr:'arrive bien frais', ja:'新鮮なまま届く'
+    },
+    attrs:[
+      {zh:'独立包装', t:{en:'individually wrapped',es:'envasado individual',de:'einzeln verpackt',fr:'emballage individuel',ja:'個包装'}},
+      {zh:'低糖', t:{en:'low sugar',es:'bajo en azúcar',de:'zuckerarm',fr:'pauvre en sucre',ja:'低糖'}},
+      {zh:'即食', t:{en:'ready to eat',es:'listo para comer',de:'sofort verzehrfertig',fr:'prêt à manger',ja:'そのまま食べられる'}},
+      {zh:'无添加', t:{en:'no additives',es:'sin aditivos',de:'ohne Zusatzstoffe',fr:'sans additifs',ja:'無添加'}},
+    ],
+    kw:{en:['asian snack','healthy snack','office snack','gift box'],es:['snack asiático','snack saludable','para la oficina'],de:['Asia-Snack','gesunder Snack','Büro-Snack'],fr:['snack asiatique','snack sain','bureau'],ja:['アジア スナック','ヘルシー','オフィス']},
+    aov:22, cpm:8.2, ctr:2.2, cvr:4.8,
+    tips:{zh:'食品必须拍到保质期与配料表，海外平台会查；包装正面别裁边。'}
+  }
+};
+
+/* 各语言的固定句式 */
+const TPL = {
+  title:{
+    en:(A,B,N,BF)=>`${cap(A)}, ${B} ${N} — ${cap(BF)}`,
+    es:(A,B,N,BF)=>`${N} ${A} y ${B} — ${cap(BF)}`,
+    de:(A,B,N,BF)=>`${A} ${N}, ${B} — ${cap(BF)}`,
+    fr:(A,B,N,BF)=>`${N} ${A} et ${B} — ${cap(BF)}`,
+    ja:(A,B,N,BF)=>`${A}・${B}の${N}｜${BF}`,
+  },
+  bullets:{
+    en:(A,B,BF)=>[cap(A), cap(B), `Made for ${BF}`, `<SHIP>`, `<RET>`],
+    es:(A,B,BF)=>[cap(A), cap(B), `Pensado para ${BF}`, `<SHIP>`, `<RET>`],
+    de:(A,B,BF)=>[cap(A), cap(B), `Gemacht für ${BF}`, `<SHIP>`, `<RET>`],
+    fr:(A,B,BF)=>[cap(A), cap(B), `Pensé pour ${BF}`, `<SHIP>`, `<RET>`],
+    ja:(A,B,BF)=>[cap(A), `${cap(B)}`, `${BF}を追求`, `<SHIP>`, `<RET>`],
+  },
+  ship:{
+    en:'Ships from Shenzhen within 48 h, tracking included',
+    es:'Envío desde Shenzhen en 48 h con seguimiento',
+    de:'Versand aus Shenzhen in 48 Std. inkl. Tracking',
+    fr:'Expédié de Shenzhen sous 48 h avec suivi',
+    ja:'深センから48時間以内に追跡付きで発送',
+  },
+  ret:{
+    en:'30-day hassle-free returns',
+    es:'Devoluciones sin complicaciones en 30 días',
+    de:'30 Tage Rückgabe ohne Umstände',
+    fr:'Retour sans complication sous 30 jours',
+    ja:'30日以内の返品OK',
+  },
+  longTail:{
+    en:t=>[' for travel',' for gifting',' best seller'],
+    es:t=>[' para viaje',' para regalo',' más vendido'],
+    de:t=>[' für Reisen',' als Geschenk',' Bestseller'],
+    fr:t=>[' pour voyage',' pour cadeau',' best-seller'],
+    ja:t=>[' 旅行向け',' ギフトに',' 人気'],
+  }
+};
+const cap = s => s.charAt(0).toUpperCase()+s.slice(1);
+
+/* ==================== 2. 状态 ==================== */
+const state = {
+  cat:'apparel',
+  attrs:new Set(),
+  lang:'en',
+  shot:null,        // {dataUrl, w, h}
+  metrics:null,
+  texts:null,       // {lang:{title,bullets[],keywords[],tags[]}}
+  variant:0,
+  startAt:null,
+  timerId:null,
+  adPlatform:'tiktok',
+  reelRendered:false,
+  reelBlob:null,
+};
+const CFG = {
+  get(){ try{return JSON.parse(localStorage.getItem('pinea.cfg')||'{}')}catch(e){return {}} },
+  set(v){ localStorage.setItem('pinea.cfg', JSON.stringify(v)) },
+};
+
+/* ==================== 3. 工具 ==================== */
+const $ = s => document.querySelector(s);
+const el = (tag, cls, txt) => { const n=document.createElement(tag); if(cls)n.className=cls; if(txt!=null)n.textContent=txt; return n; };
+function toast(msg, bad){
+  const t = el('div','toast'+(bad?' bad':''), msg);
+  $('#toasts').appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; t.style.transition='opacity .25s'; setTimeout(()=>t.remove(),260); }, 3400);
+}
+const rnd = (n,m)=> { const a=[]; for(let i=0;i<n;i++) a.push(m[i%m.length]); return a; };
+
+/* ==================== 4. 计时器 ==================== */
+function startClock(){
+  if(state.startAt) return;
+  state.startAt = performance.now();
+  state.timerId = setInterval(tickClock, 100);
+}
+function tickClock(){
+  const ms = performance.now() - state.startAt;
+  const s = (ms/1000);
+  const c = $('#clock');
+  c.innerHTML = s.toFixed(1)+'<span style="font-size:13px">s</span>';
+  c.classList.toggle('over', s>30);
+}
+function elapsed(){ return state.startAt ? (performance.now()-state.startAt)/1000 : 0; }
+
+/* ==================== 5. 步骤轨 ==================== */
+const STEPS = ['s1','s2','s3','s4'];
+function setStep(i, mode, val){
+  const node = $('#'+STEPS[i]);
+  node.classList.toggle('done', mode==='done');
+  node.classList.toggle('active', mode==='active');
+  if(val!=null) node.querySelector('.val').textContent = val;
+}
+function refreshRail(){
+  setStep(0, state.shot?'done':'active', state.shot? elapsed().toFixed(1)+'s':'');
+  setStep(1, state.metrics?'done':(state.shot?'active':''));
+  setStep(2, state.texts?'done':(state.shot?'active':''));
+  setStep(3, state.reelRendered?'done':(state.texts?'active':''));
+}
+
+/* ==================== 6. 采集 ==================== */
+const BOARD = {url:'', up:false, host:'', live:false, timer:null};
+
+function setBoardStat(txt, mode){
+  const s = $('#boardStat');
+  s.textContent = txt;
+  s.className = 'dotstat' + (mode? ' '+mode : '');
+}
+
+async function boardConnect(){
+  const url = $('#boardUrl').value.trim().replace(/\/+$/,'');
+  if(!url){ toast('先填板端地址，例如 http://172.20.10.3:8000', true); return; }
+  setBoardStat('连接中…');
+  try{
+    const r = await fetch(url+'/health', {cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const j = await r.json();
+    BOARD.url = url; BOARD.up = true; BOARD.host = j.host||'maixcam2';
+    setBoardStat(`已连 ${BOARD.host} · 可用内存 ${j.memAvailableMB??'?'}MB`, 'on');
+    $('#btnLive').disabled = false;
+    toast('板子已连上：'+BOARD.host+'（'+(j.ver||'')+'）');
+  }catch(e){
+    BOARD.up = false; $('#btnLive').disabled = true;
+    setBoardStat('连不上：'+e.message, 'bad');
+    toast('连不上板子：'+e.message+'。检查地址、确认电脑和板子在同一个网络。', true);
+  }
+}
+
+function stopLive(msg){
+  BOARD.live = false;
+  clearTimeout(BOARD.timer); BOARD.timer = null;
+  const b = $('#btnLive');
+  if(b){ b.textContent = '取景'; b.disabled = !BOARD.up; }
+  if(msg) setBoardStat(msg,'on');
+}
+
+function startLive(){
+  if(!BOARD.up){ toast('先点「连板子」', true); return; }
+  BOARD.live = true;
+  $('#btnLive').textContent = '停止取景';
+  hideEmpty();
+  $('#video').style.display='none';
+  $('#shotImg').style.display='block';
+  const tag = $('#stageTag');
+  tag.style.display='block'; tag.className='tag live'; tag.textContent='板端取景';
+
+  const tick = ()=>{
+    if(!BOARD.live) return;
+    const im = new Image();
+    im.onload = ()=>{
+      if(!BOARD.live) return;
+      $('#shotImg').src = im.src;
+      setBoardStat('取景中 · '+BOARD.host, 'on');
+    };
+    im.onerror = ()=>{
+      if(!BOARD.live) return;
+      stopLive();
+      setBoardStat('取景中断：摄像头可能被占用','bad');
+      toast('取不到画面。若板子上开着看图/对话应用，先按 Func 回到首页。', true);
+    };
+    im.src = BOARD.url + '/shot?q=72&t=' + Date.now();
+    BOARD.timer = setTimeout(tick, 700);
+  };
+  tick();
+}
+
+function blobToDataUrl(blob){
+  return new Promise((res,rej)=>{
+    const fr = new FileReader();
+    fr.onload = ()=> res(fr.result);
+    fr.onerror = rej;
+    fr.readAsDataURL(blob);
+  });
+}
+function loadImg(src){
+  return new Promise((res,rej)=>{
+    const i = new Image();
+    i.onload = ()=> res(i);
+    i.onerror = rej;
+    i.src = src;
+  });
+}
+
+async function boardShot(){
+  const r = await fetch(BOARD.url+'/shot?q=92', {cache:'no-store'});
+  if(!r.ok){
+    const j = await r.json().catch(()=>({}));
+    throw new Error(j.hint || j.error || ('HTTP '+r.status));
+  }
+  const dataUrl = await blobToDataUrl(await r.blob());
+  const im = await loadImg(dataUrl);
+  const host = BOARD.host;
+  stopLive();
+  ingest(dataUrl, im.width, im.height, '板端 '+host);
+  setBoardStat('已拍 · 摄像头已释放', 'on');
+  // 拍完立刻释放设备，把摄像头还给板上其他应用
+  fetch(BOARD.url+'/close', {cache:'no-store'}).catch(()=>{});
+}
+
+function showEmpty(txt){
+  const e = $('#stageEmpty'); e.style.display='flex';
+  if(txt){ e.querySelector('p').textContent = txt; }
+}
+function hideEmpty(){ $('#stageEmpty').style.display='none'; }
+
+async function shoot(){
+  if(BOARD.up && !BOARD.live){
+    try{ await boardShot(); return; }
+    catch(e){ toast('板端拍照失败：'+e.message, true); return; }
+  }
+  if(BOARD.live){
+    try{ await boardShot(); return; }
+    catch(e){ toast('板端拍照失败：'+e.message, true); return; }
+  }
+  const v = $('#video');
+  if(!v.srcObject){
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video:{ facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1440} }, audio:false
+      });
+      v.srcObject = stream; v.style.display='block';
+      $('#shotImg').style.display='none';
+      await v.play();
+      hideEmpty();
+      $('#stageTag').style.display='block';
+      $('#stageTag').className='tag live';
+      $('#stageTag').textContent='取景中';
+      $('#btnShoot').textContent='按下快门';
+      return;
+    }catch(err){
+      toast('拿不到摄像头：'+(err.name==='NotAllowedError'?'权限被拒':'可能不在 localhost/https 下')+'。可直接上传图片。', true);
+      return;
+    }
+  }
+  const w = v.videoWidth||1280, h = v.videoHeight||960;
+  const c = $('#shotCanvas'); c.width=w; c.height=h; c.style.display='none';
+  const cx = c.getContext('2d');
+  cx.drawImage(v,0,0,w,h);
+  const url = c.toDataURL('image/jpeg', .9);
+  // 关掉摄像头，避免设备占用
+  v.srcObject.getTracks().forEach(t=>t.stop());
+  v.srcObject=null; v.style.display='none';
+  $('#btnShoot').textContent='重拍';
+  await ingest(url, w, h, '摄像头');
+}
+
+function ingest(url, w, h, src){
+  startClock();
+  state.shot = {dataUrl:url, w, h, src};
+  state.texts = null; state.reelRendered=false; state.reelBlob=null;
+  const img = $('#shotImg');
+  img.src = url; img.style.display='block';
+  hideEmpty();
+  const tag = $('#stageTag'); tag.style.display='block'; tag.className='tag';
+  tag.textContent = src;
+  $('#btnGen').disabled = false;
+  $('#btnRewrite').disabled = true;
+  $('#btnReel').disabled = true;
+  $('#btnExportVideo').disabled = true;
+  $('#reelCanvas').style.display='none';
+  $('#reelPh').style.display='block';
+  $('#shotList').innerHTML='';
+  $('#docBody').innerHTML = `<div class="placeholder-zone"><div><strong>素材已就位</strong>
+      点下方「生成上架单」，5 种语言的标题、卖点、关键词一次出齐。</div></div>`;
+  // sku
+  $('#skuCode').textContent = 'PN-'+Math.random().toString(36).slice(2,7).toUpperCase();
+  $('#catCode').textContent = CATS[state.cat].code;
+
+  analyze(url).then(m=>{
+    if(!m) return;
+    state.metrics = m;
+    renderMetrics(m);
+    renderGuide(m);
+    setStep(0,'done', elapsed().toFixed(1)+'s');
+    setStep(1,'done');
+    setStep(2,'active');
+    $('#btnExport').disabled = true;
+  });
+}
+
+/* ==================== 7. 图像体检（真算，不编） ==================== */
+function analyze(url){
+  return new Promise(res=>{
+    const im = new Image();
+    im.onload = ()=>{
+      const W = 160, H = Math.max(20, Math.round(im.height/im.width*160));
+      const c = document.createElement('canvas'); c.width=W; c.height=H;
+      const cx = c.getContext('2d',{willReadFrequently:true});
+      cx.drawImage(im,0,0,W,H);
+      const d = cx.getImageData(0,0,W,H).data;
+
+      const lumAt = i => 0.2126*d[i] + 0.7152*d[i+1] + 0.0722*d[i+2];
+      let lumSum=0, satSum=0;
+      const n = W*H;
+      for(let i=0;i<d.length;i+=4){
+        const r=d[i],g=d[i+1],b=d[i+2];
+        lumSum += 0.2126*r+0.7152*g+0.0722*b;
+        const mx=Math.max(r,g,b), mn=Math.min(r,g,b);
+        satSum += mx===0?0:(mx-mn)/mx;
+      }
+      const meanLum = lumSum/n/255;
+      const meanSat = satSum/n;
+
+      // 边框主色（背景估计）
+      let br=0,bg=0,bb=0,bc=0;
+      const band = 5;
+      for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+        if(x<band||x>=W-band||y<band||y>=H-band){
+          const i=(y*W+x)*4; br+=d[i]; bg+=d[i+1]; bb+=d[i+2]; bc++;
+        }
+      }
+      br/=bc; bg/=bc; bb/=bc;
+      // 背景纯净度 = 边框亮度标准差的反向
+      let vsum=0, vcnt=0;
+      for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+        if(x<band||x>=W-band||y<band||y>=H-band){
+          const i=(y*W+x)*4;
+          const dl=0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2] - (0.2126*br+0.7152*bg+0.0722*bb);
+          vsum += dl*dl; vcnt++;
+        }
+      }
+      const bStd = Math.sqrt(vsum/vcnt);
+      const bgUniform = Math.max(0, Math.min(1, 1 - bStd/70));
+
+      // 商品包围盒：与背景色差异大的像素
+      let minX=W,minY=H,maxX=0,maxY=0,cnt=0;
+      for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+        const i=(y*W+x)*4;
+        const dist = Math.abs(d[i]-br)+Math.abs(d[i+1]-bg)+Math.abs(d[i+2]-bb);
+        if(dist>52){ cnt++; if(x<minX)minX=x; if(x>maxX)maxX=x; if(y<minY)minY=y; if(y>maxY)maxY=y; }
+      }
+      const bboxW = Math.max(1,maxX-minX), bboxH = Math.max(1,maxY-minY);
+      const cover = Math.min(1, (bboxW*bboxH)/(W*H));
+      const margin = Math.min(minX, W-1-maxX, minY, H-1-maxY)/Math.min(W,H);
+
+      // 清晰度：一阶梯度均值
+      let grad=0, gcnt=0;
+      for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++){
+        const i=(y*W+x)*4, ir=(y*W+x+1)*4, ib=((y+1)*W+x)*4;
+        grad += Math.abs(lumAt(i)-lumAt(ir)) + Math.abs(lumAt(i)-lumAt(ib));
+        gcnt++;
+      }
+      const sharp = grad/gcnt/255;
+
+      res({
+        w:im.width, h:im.height, ratio:im.width/im.height,
+        lum:meanLum, sat:meanSat, bgUniform, cover, margin, sharp,
+        bgColor:[Math.round(br),Math.round(bg),Math.round(bb)]
+      });
+    };
+    im.onerror = ()=> res(null);
+    im.src = url;
+  });
+}
+
+function renderMetrics(m){
+  const pct = v => Math.round(v*100)+'<small>%</small>';
+  $('#mBg').innerHTML = pct(m.bgUniform);
+  $('#mCover').innerHTML = pct(m.cover);
+  $('#mLum').innerHTML = pct(m.lum);
+  $('#mSharp').innerHTML = (m.sharp*1000).toFixed(1)+'<small>‰</small>';
+}
+
+function renderGuide(m){
+  const cat = CATS[state.cat];
+  const items = [];
+  const add = (sev, text, ev) => items.push({sev, text, ev});
+
+  if(m.bgUniform < .82) add('bad','背景不干净，边缘有杂物或硬阴影。换纯白/浅灰背景纸，商品离墙 40cm 以上，加柔光。', `纯净度 ${Math.round(m.bgUniform*100)}%`);
+  else if(m.bgUniform < .93) add('warn','背景基本可用，但边缘略杂。主图要求纯白，建议二次抠图。', `纯净度 ${Math.round(m.bgUniform*100)}%`);
+
+  if(m.lum < .30) add('bad','整体偏暗，暗部细节会丢。曝光补偿 +0.7EV 或加一盏侧光。', `亮度 ${Math.round(m.lum*100)}%`);
+  else if(m.lum > .84) add('bad','过曝，高光处已经压平。降一档曝光，别让商品顶到 255。', `亮度 ${Math.round(m.lum*100)}%`);
+  else add('ok','曝光在安全区间，可以直接进主图。', `亮度 ${Math.round(m.lum*100)}%`);
+
+  if(m.sharp < .012) add('bad','画面偏软，大概率失焦或手抖。靠稳、轻点对焦，或上三脚架。', `清晰度 ${(m.sharp*1000).toFixed(1)}‰`);
+  else if(m.sharp < .024) add('warn','锐度偏低，细节特写会糊。建议对焦在商品主面再补一张。', `清晰度 ${(m.sharp*1000).toFixed(1)}‰`);
+
+  if(m.cover < .38) add('warn','商品在画面里太小，主图会显空。靠近一点，占比做到 70–80%。', `占比 ${Math.round(m.cover*100)}%`);
+  else if(m.cover > .93) add('warn','商品几乎贴边，平台主图会裁到。四周留 5% 白边。', `占比 ${Math.round(m.cover*100)}%`);
+  else add('ok','构图占比合适，留白够用。', `占比 ${Math.round(m.cover*100)}%`);
+
+  if(Math.abs(m.ratio-1) > .06) add('warn',`当前 ${m.ratio.toFixed(2)}:1，主图要求 1:1，短视频要 9:16。同一个角度多拍两种比例。`, `${m.w*Math.min(1,m.ratio/1)|0}×${m.w|0}`);
+
+  if(m.sat < .12) add('warn','画面饱和度偏低，商品看着发灰。色温校准后再拍，别用后期硬拉。', `饱和 ${Math.round(m.sat*100)}%`);
+
+  add('ok', cat.tips.zh, '品类要求');
+
+  $('#guide').innerHTML = '';
+  items.slice(0,7).forEach(it=>{
+    const li = el('li');
+    li.appendChild(el('span','dot'+(it.sev==='ok'?'':(' '+it.sev))));
+    const p = el('p');
+    p.appendChild(document.createTextNode(it.text+' '));
+    p.appendChild(el('span','ev', it.ev));
+    li.appendChild(p);
+    $('#guide').appendChild(li);
+  });
+}
+
+/* ==================== 8. 文案生成 ==================== */
+function pickAttrs(){
+  const all = CATS[state.cat].attrs;
+  let chosen = all.filter(a=>state.attrs.has(a.zh));
+  if(chosen.length===0) chosen = all.slice(0,2);
+  if(chosen.length===1) chosen = [chosen[0], all.find(a=>a!==chosen[0])];
+  return chosen.slice(0,2);
+}
+
+function localEngine(){
+  const cat = CATS[state.cat];
+  const [a1,a2] = pickAttrs();
+  const out = {};
+  L.forEach(lg=>{
+    const A = a1.t[lg], B = a2.t[lg], N = cat.noun[lg], BF = cat.benefit[lg];
+    const title = TPL.title[lg](A,B,N,BF);
+    const rawB = TPL.bullets[lg](A,B,BF);
+    const bullets = rawB.map(x=> x==='<SHIP>'?TPL.ship[lg] : x==='<RET>'?TPL.ret[lg] : x);
+
+    const pool = cat.kw[lg] || cat.kw.en;
+    const kws = [];
+    pool.forEach((k,i)=>kws.push({t:k, tag:i===0?'core':'long'}));
+    kws.push({t:`${A.toLowerCase()} ${N.toLowerCase()}`.trim(), tag:'long'});
+    kws.push({t:`${B.toLowerCase()} ${N.toLowerCase()}`.trim(), tag:'long'});
+    TPL.longTail[lg](N).forEach(s=>kws.push({t:(N+s).toLowerCase(), tag:'long'}));
+    const seen = new Set();
+    out[lg] = {
+      title,
+      bullets,
+      keywords: kws.filter(k=> !seen.has(k.t) && seen.add(k.t)).slice(0,14)
+    };
+  });
+  return {source:'local', langs:out};
+}
+
+async function modelEngine(){
+  const cfg = CFG.get();
+  if(!cfg.key) return null;
+  const cat = CATS[state.cat];
+  const attrs = pickAttrs().map(a=>a.zh).join('、');
+  const prompt = `你是跨境电商运营。看商品图，写出可以直接上架的文案。
+品类：${cat.zh}；主推卖点：${attrs}；目标市场语言：English, Español, Deutsch, Français, 日本語。
+只返回 JSON，不要任何解释，结构如下：
+{"en":{"title":"...","bullets":["","","",""],"keywords":["",""]},"es":{...},"de":{...},"fr":{...},"ja":{...}}
+要求：标题 60-90 字符，卖点 4 条（至少 1 条物流/售后），关键词每种语言 10-14 个（含品类词和长尾词），不要编造认证和材质。`;
+
+  const body = {
+    model: cfg.model || 'MiniCPM-V-4.7-35B-A3B',
+    messages:[{
+      role:'user',
+      content:[
+        {type:'text', text:prompt},
+        {type:'image_url', image_url:{url:state.shot.dataUrl}}
+      ]
+    }],
+    temperature:0.6,
+    max_tokens:1600
+  };
+  const r = await fetch((cfg.base||'https://api.modelbest.cn/v1').replace(/\/$/,'')+'/chat/completions',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.key},
+    body:JSON.stringify(body)
+  });
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  const j = await r.json();
+  const txt = j.choices?.[0]?.message?.content || '';
+  const m = txt.match(/\{[\s\S]*\}/);
+  if(!m) throw new Error('返回不是 JSON');
+  const parsed = JSON.parse(m[0]);
+  const out = {};
+  L.forEach(lg=>{
+    const v = parsed[lg];
+    if(!v || !v.title) throw new Error('缺少 '+lg);
+    out[lg] = {
+      title: String(v.title),
+      bullets: (v.bullets||[]).map(String).slice(0,5),
+      keywords: (v.keywords||[]).map((k,i)=> typeof k==='string'?{t:k,tag:i<3?'core':'long'}:k).slice(0,16)
+    };
+  });
+  return {source:'model', langs:out};
+}
+
+async function generate(rewrite){
+  if(!state.shot) return;
+  startClock();
+  const btn = $('#btnGen');
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 生成中';
+  const t0 = performance.now();
+  let result = null, warn = null;
+
+  const cfg = CFG.get();
+  if(cfg.key && !rewrite){
+    try{ result = await modelEngine(); }
+    catch(e){ warn = '模型接口没通（'+e.message+'），已用本地引擎。'; }
+  }
+  if(!result){
+    await new Promise(r=>setTimeout(r, 320)); // 让状态变化可见
+    result = localEngine();
+    if(rewrite) result = reshuffle(result);
+  }
+  state.texts = result;
+  state.variant += rewrite?1:0;
+
+  btn.disabled = false; btn.textContent = '生成上架单';
+  $('#btnRewrite').disabled = false;
+  $('#btnExport').disabled = false;
+  setStep(2,'done', ((performance.now()-t0)/1000).toFixed(1)+'s');
+  setStep(3,'active');
+
+  const badge = $('#engineBadge');
+  if(result.source==='model'){ badge.className='badge on'; badge.textContent='已接入模型'; }
+  else { badge.className='badge'; badge.textContent='本地模板引擎'; }
+  if(warn) toast(warn, true);
+
+  renderDoc();
+  buildShots();
+  $('#btnReel').disabled = false;
+  $('#btnExportVideo').disabled = false;
+  refreshRail();
+  if(!state.reelRendered) renderStaticFrame();
+}
+
+function reshuffle(res){
+  // 换一组写法：拆掉第一个逗号/破折号结构，做同义重排
+  const out = JSON.parse(JSON.stringify(res));
+  L.forEach(lg=>{
+    const t = out.langs[lg].title;
+    const cut = t.split(/—|–|\|/);
+    if(cut.length>1) out.langs[lg].title = (cut[0].trim()+', '+cut[1].trim().replace(/^./,c=>c.toLowerCase())).replace(/\s+,/g,',');
+  });
+  return out;
+}
+
+/* ==================== 9. 渲染上架单 ==================== */
+function renderLangTabs(){
+  const bar = $('#langTabs');
+  bar.innerHTML='';
+  LANGS.forEach(l=>{
+    const b = el('button','langtab', l.label);
+    b.setAttribute('role','tab');
+    b.setAttribute('aria-selected', l.id===state.lang ? 'true':'false');
+    b.onclick = ()=>{ state.lang=l.id; renderLangTabs(); renderDoc(); renderStaticFrame(); if(state.reelRendered) buildShots(); };
+    bar.appendChild(b);
+  });
+}
+
+function renderDoc(){
+  if(!state.texts){ return; }
+  const d = state.texts.langs[state.lang];
+  const lang = LANGS.find(l=>l.id===state.lang);
+  const body = $('#docBody');
+  body.innerHTML='';
+
+  // 标题
+  const b1 = el('div','block');
+  const h1 = el('h3');
+  h1.appendChild(document.createTextNode('标题 '+lang.label+' '));
+  const c1 = el('span','count');
+  const limit = state.lang==='en'?200:120;
+  c1.textContent = d.title.length+' / '+limit;
+  if(d.title.length>limit) c1.classList.add('over');
+  h1.appendChild(c1);
+  b1.appendChild(h1);
+  b1.appendChild(el('div','title-line', d.title));
+  body.appendChild(b1);
+
+  // 卖点
+  const b2 = el('div','block');
+  const h2 = el('h3');
+  h2.appendChild(document.createTextNode('卖点'));
+  h2.appendChild(el('span','count', d.bullets.length+' 条'));
+  b2.appendChild(h2);
+  const ul = el('ul','bullets');
+  d.bullets.forEach(x=>ul.appendChild(el('li',null,x)));
+  b2.appendChild(ul);
+  body.appendChild(b2);
+
+  // 关键词
+  const b3 = el('div','block');
+  const h3 = el('h3');
+  h3.appendChild(document.createTextNode('关键词'));
+  h3.appendChild(el('span','count', d.keywords.length+' 个'));
+  b3.appendChild(h3);
+  const cloud = el('div','kw-cloud');
+  d.keywords.forEach(k=>{
+    const s = el('span','kw'+(k.tag==='core'?' core':(k.tag==='long'?' long':'')));
+    s.appendChild(document.createTextNode(k.t));
+    s.appendChild(el('u', null, k.tag==='core'?'核心':(k.tag==='long'?'长尾':'属性')));
+    cloud.appendChild(s);
+  });
+  b3.appendChild(cloud);
+  body.appendChild(b3);
+
+  // 其他语言速览
+  const b4 = el('div','block');
+  const h4 = el('h3');
+  h4.appendChild(document.createTextNode('其他语言'));
+  h4.appendChild(el('span','count',(LANGS.length-1)+' 种'));
+  b4.appendChild(h4);
+  LANGS.filter(l=>l.id!==state.lang).forEach(l=>{
+    const row = el('div');
+    row.style.cssText='display:grid;grid-template-columns:26px 1fr;gap:8px;padding:5px 0;font-size:11.5px;border-top:1px dotted var(--line-soft)';
+    row.appendChild(el('span',null,l.short)).style.color='var(--faint)';
+    row.appendChild(el('span',null,state.texts.langs[l.id].title)).style.color='#3E4A42';
+    b4.appendChild(row);
+  });
+  body.appendChild(b4);
+}
+
+/* ==================== 10. 短视频 ==================== */
+const REEL = {w:720, h:1280, dur:15};
+
+function buildShots(){
+  const d = state.texts?.langs[state.lang];
+  if(!d) return;
+  const cat = CATS[state.cat];
+  const hookWord = d.title.split(/[\s,—–|・]/)[0] || cat.zh;
+  state.shots = [
+    {t:[0,3],   label:'钩子', text:hookWord.toUpperCase(), sub:d.title.slice(0,46)},
+    {t:[3,8],   label:'商品', text:d.bullets[0]||d.title, sub:'', zoom:'in'},
+    {t:[8,12],  label:'细节', text:d.bullets[1]||'', sub:'', zoom:'detail'},
+    {t:[12,15], label:'行动', text:state.lang==='ja'?'今すぐチェック':(state.lang==='en'?'Shop now':(state.lang==='de'?'Jetzt ansehen':(state.lang==='fr'?'Voir maintenant':'Ver ahora'))), sub:'-30% launch offer'},
+  ];
+  const list = $('#shotList');
+  list.innerHTML='';
+  state.shots.forEach(s=>{
+    const li = el('li');
+    li.appendChild(el('span','t', s.t[0]+'s–'+s.t[1]+'s'));
+    const wrap = el('div');
+    wrap.appendChild(el('div',null,s.label));
+    if(s.text) wrap.lastChild.style.color='var(--pine)';
+    wrap.appendChild(el('div','t', s.text.slice(0,42)));
+    li.appendChild(wrap);
+    list.appendChild(li);
+  });
+  renderStaticFrame();
+}
+
+function drawFrame(ctx, img, tsec){
+  const {w,h} = REEL;
+  ctx.clearRect(0,0,w,h);
+  if(!img) return;
+  const shot = state.shots?.find(s=>tsec>=s.t[0] && tsec<s.t[1]) || state.shots?.[0];
+  let p = 0;
+  if(shot) p = (tsec-shot.t[0])/Math.max(.001,(shot.t[1]-shot.t[0]));
+  p = Math.max(0,Math.min(1,p));
+
+  // 背景：铺满 + 模糊底
+  ctx.fillStyle='#0E1512'; ctx.fillRect(0,0,w,h);
+
+  const iw = img.width, ih = img.height;
+  // 关键帧缩放
+  let scale, ox, oy;
+  if(shot?.zoom==='detail'){
+    scale = 1.35 + p*0.35; ox = .5 - .04*p; oy = .45;
+  }else if(shot?.zoom==='in'){
+    scale = 1.05 + p*0.08; ox = .5; oy = .5;
+  }else{
+    scale = 1.0 + p*0.06; ox = .5; oy = .5;
+  }
+  // cover 填充 9:16 的上 2/3
+  const frameH = h*0.68;
+  const cov = Math.max(w/iw, frameH/ih) * scale;
+  const dw = iw*cov, dh = ih*cov;
+  const dx = (w-dw)*ox, dy = (frameH-dh)*oy - (dh-frameH)*0.15;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0,0,w,frameH); ctx.clip();
+  ctx.globalAlpha = .35; ctx.filter='blur(28px)'; ctx.drawImage(img,0,0,w,h); ctx.filter='none'; ctx.globalAlpha=1;
+  ctx.drawImage(img, dx, dy, dw, dh);
+  ctx.restore();
+
+  // 渐变压底
+  const g = ctx.createLinearGradient(0,frameH*0.55,0,h);
+  g.addColorStop(0,'rgba(14,21,18,0)');
+  g.addColorStop(.45,'rgba(14,21,18,.82)');
+  g.addColorStop(1,'rgba(14,21,18,1)');
+  ctx.fillStyle=g; ctx.fillRect(0,frameH*0.55,w,h-frameH*0.55);
+
+  // 文本
+  ctx.textBaseline='top';
+  const pad = 56;
+  if(shot?.text){
+    ctx.fillStyle='#FBFBF6';
+    const isHook = shot.label==='钩子';
+    ctx.font = (isHook? '600 62px' : '500 44px')+' "PingFang SC","Noto Sans SC",system-ui,sans-serif';
+    wrapText(ctx, shot.text, pad, frameH+40, w-pad*2, isHook?72:52, isHook?2:3);
+  }
+  if(shot?.sub){
+    ctx.fillStyle='rgba(251,251,246,.62)';
+    ctx.font='400 26px "PingFang SC",system-ui,sans-serif';
+    wrapText(ctx, shot.sub, pad, h-172, w-pad*2, 34, 2);
+  }
+
+  // 品牌水印
+  ctx.fillStyle='rgba(251,251,246,.42)';
+  ctx.font='600 22px system-ui,sans-serif';
+  ctx.fillText('PINEA', pad, h-96);
+  ctx.font='400 20px system-ui,sans-serif';
+  ctx.fillText('30S LISTING', pad+92, h-96);
+
+  // 进度条
+  ctx.fillStyle='rgba(251,251,246,.18)'; ctx.fillRect(0,h-6,w,6);
+  ctx.fillStyle='#D9451A'; ctx.fillRect(0,h-6,w*(tsec/REEL.dur),6);
+}
+
+function wrapText(ctx, text, x, y, maxW, lineH, maxLines){
+  const words = /[\s]/.test(text) ? text.split(' ') : Array.from(text);
+  const joiner = /[\s]/.test(text) ? ' ' : '';
+  let line = '', ln = 0;
+  for(let i=0;i<words.length;i++){
+    const test = line ? line+joiner+words[i] : words[i];
+    if(ctx.measureText(test).width > maxW && line){
+      ctx.fillText(line, x, y+ln*lineH);
+      ln++;
+      if(ln>=maxLines){ return; }
+      line = words[i];
+    } else line = test;
+  }
+  if(line) ctx.fillText(line, x, y+ln*lineH);
+}
+
+let reelImg = null;
+function renderStaticFrame(){
+  if(!state.shot) return;
+  const cv = $('#reelCanvas');
+  const ctx = cv.getContext('2d');
+  const img = new Image();
+  img.onload = ()=>{
+    reelImg = img;
+    if(!state.shots) buildShots();
+    drawFrame(ctx, img, 1.2);
+    cv.style.display='block';
+    $('#reelPh').style.display='none';
+  };
+  img.src = state.shot.dataUrl;
+}
+
+async function playReel(){
+  if(!state.shot) return;
+  const cv = $('#reelCanvas');
+  cv.style.display='block'; $('#reelPh').style.display='none';
+  const ctx = cv.getContext('2d');
+  const img = reelImg || await new Promise(r=>{const i=new Image(); i.onload=()=>r(i); i.src=state.shot.dataUrl;});
+  reelImg = img;
+
+  const btn = $('#btnReel');
+  btn.disabled = true; btn.innerHTML='<span class="spin"></span> 播放中';
+
+  const rec = tryRecord(cv);
+  const t0 = performance.now();
+  await new Promise(done=>{
+    function loop(){
+      const t = (performance.now()-t0)/1000;
+      drawFrame(ctx, img, Math.min(t, REEL.dur-0.01));
+      if(t < REEL.dur) requestAnimationFrame(loop);
+      else done();
+    }
+    requestAnimationFrame(loop);
+  });
+  if(rec) state.reelBlob = await rec.stop();
+  state.reelRendered = true;
+  btn.disabled = false; btn.textContent = '重播';
+  $('#btnExportVideo').disabled = !state.reelBlob;
+  setStep(3,'done', elapsed().toFixed(1)+'s');
+  refreshRail();
+  if(!state.reelBlob) toast('当前浏览器不支持录制，预览可以看，导出不可用。', true);
+}
+
+function tryRecord(canvas){
+  if(!window.MediaRecorder || !canvas.captureStream) return null;
+  try{
+    const stream = canvas.captureStream(30);
+    const types = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+    const mime = types.find(t=>MediaRecorder.isTypeSupported(t)) || '';
+    const rec = new MediaRecorder(stream, mime?{mimeType:mime, videoBitsPerSecond:4_000_000}:{});
+    const chunks = [];
+    rec.ondataavailable = e => { if(e.data.size) chunks.push(e.data); };
+    rec.start(200);
+    return {
+      stop:()=> new Promise(res=>{
+        rec.onstop = ()=> res(new Blob(chunks,{type:'video/webm'}));
+        rec.stop();
+        stream.getTracks().forEach(t=>t.stop());
+      })
+    };
+  }catch(e){ return null; }
+}
+
+/* ==================== 11. 投放 ==================== */
+const PLATS = {
+  tiktok:{name:'TikTok Shop', cpm:9.5, ctr:2.1, cvr:3.8, note:'冷启动 3 组素材各占 30% 预算，第 4 天按 ROAS 收口。'},
+  meta:{name:'Meta', cpm:12.4, ctr:1.4, cvr:3.2, note:'素材疲劳快，5 天一换；先跑 1:1 再放 9:16。'},
+  amazon:{name:'Amazon Ads', cpm:14.8, ctr:0.9, cvr:6.5, note:'搜索流量意图强，关键词竞价先低开后提。'},
+  shopee:{name:'Shopee', cpm:4.2, ctr:2.8, cvr:5.1, note:'低价引流款拉新，客单价低的先跑。'},
+};
+
+function renderPlats(){
+  const box = $('#platChips'); box.innerHTML='';
+  Object.entries(PLATS).forEach(([k,v])=>{
+    const b = el('button','chip', v.name);
+    b.setAttribute('aria-pressed', k===state.adPlatform?'true':'false');
+    b.onclick = ()=>{
+      state.adPlatform=k;
+      $('#cpm').value=v.cpm; $('#ctr').value=v.ctr; $('#cvr').value=v.cvr;
+      $('#aov').value=CATS[state.cat].aov;
+      renderPlats(); calcAds();
+    };
+    box.appendChild(b);
+  });
+}
+
+function calcAds(){
+  const p = PLATS[state.adPlatform];
+  const budget = +$('#budget').value;
+  const cpm = Math.max(.1, +$('#cpm').value||p.cpm);
+  const aov = Math.max(.1, +$('#aov').value||30);
+  const ctr = Math.max(.01, +$('#ctr').value||1)/100;
+  const cvr = Math.max(.01, +$('#cvr').value||1)/100;
+  $('#budgetVal').textContent = '$'+budget;
+
+  const imp = budget/cpm*1000;
+  const clk = imp*ctr;
+  const ord = clk*cvr;
+  const cpa = ord>0 ? budget/ord : 0;
+  const gmv = ord*aov;
+  const roas = budget>0 ? gmv/budget : 0;
+
+  const fmt = n => n>=10000 ? (n/1000).toFixed(1)+'k' : Math.round(n).toLocaleString('en-US');
+  $('#aImp').textContent = fmt(imp);
+  $('#aClk').textContent = fmt(clk);
+  $('#aOrd').textContent = ord<10 ? ord.toFixed(1) : Math.round(ord);
+  $('#aCpa').textContent = ord>0 ? '$'+cpa.toFixed(2) : '—';
+  $('#aGmv').textContent = '$'+gmv.toFixed(0);
+  const roasEl = $('#aRoas');
+  roasEl.textContent = roas.toFixed(2)+'×';
+  roasEl.className = roas>=2 ? 'good' : (roas<1 ? 'bad' : '');
+  $('#adNote').textContent = p.note + (cpa>aov*0.5 ? ' 单均成本已超客单价一半，先降 CPM 或改素材，别急着加预算。' : '');
+
+  drawPace(budget, roas);
+}
+
+function drawPace(budget, roas){
+  const svg = $('#pace');
+  const w=320, h=52, base=44;
+  const curve = [.55,.85,1.0,1.1,1.15,1.05,.9]; // 学习期节奏系数
+  const max = Math.max(...curve);
+  let out = '';
+  curve.forEach((c,i)=>{
+    const bh = 30*(c/max)+6;
+    const bw = 30;
+    const x = 12 + i*42;
+    const y = base-bh;
+    const col = roas>=2 ? '#2F6B4E' : (roas<1 ? '#D9451A' : '#8A7A46');
+    out += `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" fill="${col}" opacity="${.35+ i*0.09}"/>`;
+    out += `<text x="${x+bw/2}" y="${h-1}" font-size="8" fill="#94998F" text-anchor="middle">D${i+1}</text>`;
+  });
+  out += `<line x1="6" y1="${base}" x2="${w-6}" y2="${base}" stroke="#D5D8CE" stroke-width="1"/>`;
+  svg.innerHTML = out;
+}
+
+/* ==================== 12. 导出 ==================== */
+function download(blob, name){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
+
+function exportDoc(){
+  if(!state.texts) return;
+  const cat = CATS[state.cat];
+  const m = state.metrics || {};
+  const lines = [];
+  lines.push('# 上架单 · '+cat.zh);
+  lines.push('');
+  lines.push(`- SKU：${$('#skuCode').textContent}`);
+  lines.push(`- 品类代码：${cat.code}`);
+  lines.push(`- 生成时间：${new Date().toLocaleString('zh-CN')}`);
+  lines.push(`- 图像体检：背景纯净度 ${Math.round((m.bgUniform||0)*100)}% / 商品占比 ${Math.round((m.cover||0)*100)}% / 亮度 ${Math.round((m.lum||0)*100)}% / 清晰度 ${((m.sharp||0)*1000).toFixed(1)}‰`);
+  lines.push(`- 生成方式：${state.texts.source==='model'?'模型直出':'本地模板引擎'}`);
+  lines.push('');
+  LANGS.forEach(l=>{
+    const d = state.texts.langs[l.id];
+    lines.push('## '+l.label);
+    lines.push('');
+    lines.push('**标题**：'+d.title);
+    lines.push('');
+    lines.push('**卖点**');
+    d.bullets.forEach(b=>lines.push('- '+b));
+    lines.push('');
+    lines.push('**关键词**：'+d.keywords.map(k=>k.t).join(' / '));
+    lines.push('');
+  });
+  lines.push('## 拍摄建议');
+  [...document.querySelectorAll('#guide li p')].forEach(p=>lines.push('- '+p.textContent.trim()));
+  lines.push('');
+  lines.push('## 投放测算');
+  const p = PLATS[state.adPlatform];
+  lines.push(`- 平台：${p.name}，日预算 $${$('#budget').value}`);
+  lines.push(`- 预估展示 ${$('#aImp').textContent} / 点击 ${$('#aClk').textContent} / 订单 ${$('#aOrd').textContent}`);
+  lines.push(`- 单均成本 ${$('#aCpa').textContent}，预估 GMV ${$('#aGmv').textContent}，ROAS ${$('#aRoas').textContent}`);
+  lines.push('');
+  lines.push('## 分镜');
+  (state.shots||[]).forEach(s=>lines.push(`- ${s.t[0]}-${s.t[1]}s ${s.label}：${s.text}`));
+  download(new Blob([lines.join('\n')],{type:'text/markdown;charset=utf-8'}), `listing-${cat.code}-${Date.now()}.md`);
+  toast('上架单已导出');
+}
+
+/* ==================== 13. 交互绑定 ==================== */
+function renderCatChips(){
+  const box = $('#catChips'); box.innerHTML='';
+  Object.entries(CATS).forEach(([k,v])=>{
+    const b = el('button','chip',v.zh);
+    b.setAttribute('aria-pressed', k===state.cat?'true':'false');
+    b.onclick = ()=>{
+      state.cat=k; state.attrs.clear();
+      $('#catCode').textContent=v.code;
+      $('#aov').value=v.aov;
+      renderCatChips(); renderAttrs(); calcAds();
+      if(state.shot) analyze(state.shot.dataUrl).then(m=>{ state.metrics=m; renderMetrics(m); renderGuide(m); });
+      if(state.texts) { state.texts=null; $('#docBody').innerHTML=''; $('#btnRewrite').disabled=true; $('#btnExport').disabled=true; }
+    };
+    box.appendChild(b);
+  });
+}
+function renderAttrs(){
+  const box = $('#attrChips'); box.innerHTML='';
+  CATS[state.cat].attrs.forEach(a=>{
+    const on = state.attrs.has(a.zh);
+    const b = el('button','chip',a.zh);
+    b.setAttribute('aria-pressed', on?'true':'false');
+    b.onclick = ()=>{
+      if(state.attrs.has(a.zh)) state.attrs.delete(a.zh);
+      else { if(state.attrs.size>=2) state.attrs.delete([...state.attrs][0]); state.attrs.add(a.zh); }
+      renderAttrs();
+      if(state.texts){ generate(false); }
+    };
+    box.appendChild(b);
+  });
+}
+
+$('#btnShoot').onclick = shoot;
+$('#btnBoard').onclick = boardConnect;
+$('#btnLive').onclick = ()=> BOARD.live ? stopLive('已停止取景') : startLive();
+$('#btnUpload').onclick = ()=> $('#file').click();
+$('#file').onchange = e=>{
+  const f = e.target.files?.[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    const im = new Image();
+    im.onload = ()=> ingest(r.result, im.width, im.height, '上传');
+    im.src = r.result;
+  };
+  r.readAsDataURL(f);
+  e.target.value='';
+};
+
+$('#btnSample').onclick = ()=>{
+  const w=1600,h=1200;
+  const c=document.createElement('canvas'); c.width=w;c.height=h;
+  const x=c.getContext('2d');
+  x.fillStyle='#F2F1EC'; x.fillRect(0,0,w,h);
+  const g=x.createLinearGradient(0,0,w,h); g.addColorStop(0,'rgba(0,0,0,.03)'); g.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle=g; x.fillRect(0,0,w,h);
+  // 瓶身
+  x.save(); x.translate(w/2, h/2+40);
+  x.fillStyle='#2C4A3C'; x.beginPath(); x.roundRect(-150,-330,300,660,46); x.fill();
+  x.fillStyle='#E9E4D2'; x.beginPath(); x.roundRect(-150,60,300,270,40); x.fill();
+  x.fillStyle='#3A3F38'; x.font='600 44px "PingFang SC",sans-serif'; x.textAlign='center';
+  x.fillText('PINEA', 0, 150); x.font='400 26px "PingFang SC",sans-serif'; x.fillStyle='#6C7770';
+  x.fillText('DAILY ESSENCE', 0, 200); x.font='400 22px sans-serif'; x.fillText('30 ml / 1.0 fl oz', 0, 246);
+  x.fillStyle='#1B2B24'; x.beginPath(); x.roundRect(-70,-410,140,90,16); x.fill();
+  x.globalAlpha=.28; x.fillStyle='#fff'; x.beginPath(); x.roundRect(-118,-300,46,600,23); x.fill();
+  x.restore();
+  // 投影
+  const sh=x.createRadialGradient(w/2, h/2+380, 10, w/2, h/2+380, 340);
+  sh.addColorStop(0,'rgba(0,0,0,.16)'); sh.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle=sh; x.beginPath(); x.ellipse(w/2,h/2+380,340,60,0,0,7); x.fill();
+  ingest(c.toDataURL('image/jpeg',.9), w, h, '示例图（合成）');
+  toast('已载入合成示例图，指标是真实计算的。');
+};
+
+$('#btnReset').onclick = ()=>{
+  stopLive();
+  const v=$('#video'); if(v.srcObject){ v.srcObject.getTracks().forEach(t=>t.stop()); v.srcObject=null; }
+  v.style.display='none';
+  state.shot=null; state.metrics=null; state.texts=null; state.reelRendered=false; state.reelBlob=null;
+  state.startAt=null; clearInterval(state.timerId); state.timerId=null;
+  $('#clock').innerHTML='0.0<span style="font-size:13px">s</span>';
+  $('#shotImg').style.display='none'; $('#shotImg').removeAttribute('src');
+  $('#stageTag').style.display='none';
+  showEmpty('对准商品，保持背景干净');
+  $('#btnShoot').textContent='拍一张';
+  $('#metrics').querySelectorAll('dd').forEach(d=>d.textContent='—');
+  $('#guide').innerHTML='<li><span class="dot"></span><p style="color:#94998F">拍完自动给出可执行的拍摄建议。</p></li>';
+  $('#docBody').innerHTML = `<div class="placeholder-zone"><div><strong>还没有素材</strong>
+      先在左侧拍一张商品图，再点「生成上架单」。<br>标题、卖点、关键词会按 5 种语言一次性出齐。</div></div>`;
+  $('#langTabs').innerHTML='';
+  $('#shotList').innerHTML='';
+  $('#reelCanvas').style.display='none'; $('#reelPh').style.display='block';
+  $('#btnGen').disabled=true; $('#btnRewrite').disabled=true; $('#btnExport').disabled=true;
+  $('#btnReel').disabled=true; $('#btnExportVideo').disabled=true; $('#btnReel').textContent='渲染预览';
+  $('#skuCode').textContent='—';
+  ['s1','s2','s3','s4'].forEach(id=>{ $('#'+id).classList.remove('done','active'); $('#'+id).querySelector('.val').textContent=''; });
+  setStep(0,'active');
+  $('#stageEmpty').querySelector('p').textContent='对准商品，保持背景干净';
+};
+
+$('#btnGen').onclick = ()=> generate(false);
+$('#btnRewrite').onclick = ()=> generate(true);
+$('#btnExport').onclick = exportDoc;
+$('#btnReel').onclick = playReel;
+$('#btnExportVideo').onclick = ()=>{
+  if(!state.reelBlob) return;
+  download(state.reelBlob, `reel-${state.cat}-${Date.now()}.webm`);
+  toast('短视频已导出（WebM，可直接传 TikTok / Meta）');
+};
+
+$('#budget').oninput = calcAds;
+['cpm','aov','ctr','cvr'].forEach(id=>$('#'+id).oninput = calcAds);
+
+/* 设置 */
+$('#openSettings').onclick = ()=>{
+  const c = CFG.get();
+  if(c.base) $('#cfgBase').value=c.base;
+  if(c.model) $('#cfgModel').value=c.model;
+  $('#cfgKey').value = c.key||'';
+  $('#settingsDlg').showModal();
+};
+$('#settingsForm').addEventListener('submit', e=>{
+  const act = e.submitter?.value;
+  if(act==='save'){
+    CFG.set({base:$('#cfgBase').value.trim(), model:$('#cfgModel').value.trim(), key:$('#cfgKey').value.trim()});
+    const c = CFG.get();
+    const b = $('#engineBadge');
+    b.className = c.key? 'badge on':'badge';
+    b.textContent = c.key? '已配置 '+c.model : '本地模板引擎';
+    toast(c.key?'已保存。下次生成会用 '+c.model+' 看图写文案。':'已保存（没填 Key，继续用本地引擎）');
+  } else if(act==='clear'){
+    CFG.set({}); $('#cfgKey').value='';
+    $('#engineBadge').className='badge'; $('#engineBadge').textContent='本地模板引擎';
+    toast('Key 已清除');
+  }
+});
+
+/* 键盘 */
+document.addEventListener('keydown', e=>{
+  if(e.target.matches('input,textarea')) return;
+  if(e.key===' '){ e.preventDefault(); shoot(); }
+  if(e.key==='g'||e.key==='G'){ if(!$('#btnGen').disabled) generate(false); }
+});
+
+/* ==================== 14. 启动 ==================== */
+if(!CanvasRenderingContext2D.prototype.roundRect){
+  CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r){
+    r = Math.min(r, w/2, h/2);
+    this.moveTo(x+r,y); this.arcTo(x+w,y,x+w,y+h,r); this.arcTo(x+w,y+h,x,y+h,r);
+    this.arcTo(x,y+h,x,y,r); this.arcTo(x,y,x+w,y,r); this.closePath();
+    return this;
+  };
+}
+(function init(){
+  renderCatChips();
+  renderAttrs();
+  renderPlats();
+  calcAds();
+  setStep(0,'active');
+  const c = CFG.get();
+  if(c.key){ const b=$('#engineBadge'); b.className='badge on'; b.textContent='已配置 '+c.model; }
+  refreshRail();
+})();
+</script>
+</body>
+</html>

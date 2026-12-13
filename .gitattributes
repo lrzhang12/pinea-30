@@ -1,0 +1,12 @@
+# Normalize to LF in the repository. The board runs Linux; CRLF in a
+# systemd unit or a .py shebang breaks in ways that are annoying to debug.
+* text=auto eol=lf
+
+*.py      text eol=lf
+*.service text eol=lf
+*.sh      text eol=lf
+*.md      text eol=lf
+*.html    text eol=lf
+*.jpg     binary
+*.mp4     binary
+*.webm    binary
