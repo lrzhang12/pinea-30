@@ -4,6 +4,8 @@ A cross-border listing workbench that runs against a **Sipeed MaixCAM2** board. 
 
 Built for the **OpenBMB × Sipeed MaixCAM2** hackathon.
 
+**Live page → https://lrzhang12.github.io/pinea-30/**
+
 - **Live demo page** → `index.html` (open it directly, no build step)
 - **The workbench itself** → `workbench.html` (also no build step)
 - **Board service** → `board/pinea-cam/`
@@ -105,7 +107,15 @@ cd /root/pinea-cam && python3 cam_server.py --selftest
 
 ### 2. The workbench
 
-Open `workbench.html`, then:
+Serve it locally — **do not use the GitHub Pages URL for board capture.** Pages is HTTPS, and a browser will block an HTTPS page from calling `http://<board>:8000`. The page itself is fine over Pages for reading; shooting the board needs plain HTTP.
+
+```bash
+python -m http.server 5173      # then open http://localhost:5173/workbench.html
+```
+
+Opening `workbench.html` straight from disk works too.
+
+Then:
 
 1. Type the board address (`http://<board>:8000`), press **Connect**.
 2. Press **Live** — the page polls `/shot` at ~1.4 fps and uses the board as a viewfinder.
